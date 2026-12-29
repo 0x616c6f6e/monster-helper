@@ -33,6 +33,7 @@
                     </n-flex>
                 </n-flex>
             </n-popover>
+            <n-button @click="importDialog?.open()" type="info">从游戏目录导入</n-button>
             <n-button @click="onCreateRole" type="primary">创建角色</n-button>
             <n-popconfirm @positive-click="useRoleStore().resetCd()">
                 <template #trigger>
@@ -94,6 +95,7 @@
     </div>
     <role-create-dialog ref="createDialog" />
     <role-detail-dialog ref="detailDialog" />
+    <monster-skills-import-dialog ref="importDialog" />
 </template>
 
 <script setup lang="ts">
@@ -102,6 +104,7 @@ import { useRoute, useRouter } from "vue-router";
 import { chain, orderBy } from "lodash";
 import RoleCreateDialog from "../components/role/RoleCreateDialog.vue";
 import RoleDetailDialog from "../components/role/RoleDetailDialog.vue";
+import MonsterSkillsImportDialog from "../components/role/MonsterSkillsImportDialog.vue";
 import { useRoleStore } from "../store/role";
 import { getSearchKey, matchSearch } from "../utils/search";
 import { getSchoolName, schoolIconLink } from "../utils/game";
@@ -109,6 +112,7 @@ import { useSettingStore } from "@/store/setting";
 import { VueDraggable } from "vue-draggable-plus";
 
 const createDialog = ref<InstanceType<typeof RoleCreateDialog> | null>(null);
+const importDialog = ref<InstanceType<typeof MonsterSkillsImportDialog> | null>(null);
 const message = useMessage();
 const route = useRoute();
 const router = useRouter();

@@ -67,6 +67,7 @@ declare module 'vue' {
     'IRi:expandLeftLine': typeof import('~icons/ri/expand-left-line')['default']
     'IRi:expandRightLine': typeof import('~icons/ri/expand-right-line')['default']
     ManualEditDialog: typeof import('./../src/components/role/ManualEditDialog.vue')['default']
+    MonsterSkillsImportDialog: typeof import('./../src/components/role/MonsterSkillsImportDialog.vue')['default']
     NAlert: typeof import('naive-ui')['NAlert']
     NAutoComplete: typeof import('naive-ui')['NAutoComplete']
     NButton: typeof import('naive-ui')['NButton']

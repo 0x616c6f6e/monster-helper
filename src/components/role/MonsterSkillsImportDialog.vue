@@ -1,0 +1,232 @@
+<template>
+    <n-modal
+        v-model:show="visible"
+        preset="dialog"
+        title="从游戏目录导入百战数据"
+        :closable="true"
+        :show-icon="false"
+        style="width: min(860px, 94vw)"
+        @negative-click="visible = false"
+    >
+        <n-flex vertical :size="12">
+            <n-alert type="info">
+                <n-text>
+                    选择 <b>SeasunGame</b> 文件夹，网页会读取
+                    <n-text code>Game\JX3\bin\zhcn_hd\lm#data\!all-users@zhcn_hd\userdata\monster_skills.db</n-text>
+                    ，自动统计里面的角色、技能等级和精耐。
+                </n-text>
+            </n-alert>
+
+            <n-flex align="center" :size="8">
+                <n-button type="primary" :loading="loading" @click="onPickDirectory">
+                    选择 SeasunGame 文件夹
+                </n-button>
+                <n-button text type="primary" :disabled="loading" @click="fileInput?.click()">
+                    直接选择 monster_skills.db 文件
+                </n-button>
+                <input
+                    ref="fileInput"
+                    class="u-hidden-file"
+                    type="file"
+                    accept=".db"
+                    @change="onSelectDbFile"
+                />
+            </n-flex>
+            <n-text v-if="!supportsDirectoryPicker" depth="3">
+                当前浏览器不支持文件夹选择（需要桌面版 Chrome / Edge），可以点右边“直接选择 monster_skills.db 文件”。
+            </n-text>
+
+            <n-alert v-if="error" type="error" :title="error" />
+            <n-text v-if="loadedFrom" depth="3">已读取：{{ loadedFrom }}</n-text>
+
+            <template v-if="records.length">
+                <n-text>读取到 {{ records.length }} 个角色，选择要导入的角色：</n-text>
+                <div class="u-record-list">
+                    <div v-for="record in records" :key="record.guid" class="u-record-row">
+                        <n-checkbox v-model:checked="selected[record.guid]" />
+                        <div class="u-record-main">
+                            <div class="u-record-name">{{ record.name || "(未命名)" }}</div>
+                            <div class="u-record-meta">
+                                {{ record.region }}/{{ record.server }} · 技能 {{ Object.keys(record.levels).length }} 个 ·
+                                精 {{ record.spirit }} / 耐 {{ record.endurance }}
+                            </div>
+                            <div class="u-record-meta">
+                                数据时间：{{ formatMonsterSnapshotTime(record.time) }}
+                                <n-tag v-if="existingRole(record)" size="small" type="warning" round>已有角色：只更新技能</n-tag>
+                                <n-tag v-else size="small" type="success" round>新角色</n-tag>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <n-text depth="3">
+                    数据库里没有游戏账号名，导入时先按区服（如“唯我独尊”）归入账号分组；可在角色页拖动角色到对应账号。
+                </n-text>
+            </template>
+        </n-flex>
+
+        <template #action>
+            <n-flex justify="end" :size="8">
+                <n-button @click="visible = false">取消</n-button>
+                <n-button type="primary" :disabled="!selectedRecords.length || loading" @click="onImport">
+                    导入选中的 {{ selectedRecords.length }} 个角色
+                </n-button>
+            </n-flex>
+        </template>
+    </n-modal>
+</template>
+
+<script setup lang="ts">
+import { useMessage } from "naive-ui";
+import { useRoleStore } from "@/store/role";
+import {
+    formatMonsterSnapshotTime,
+    parseMonsterSkillsDatabase,
+    readMonsterSkillsFileFromDirectory,
+    type MonsterSkillRecord,
+} from "@/utils/monsterSkillsDb";
+import { getDefaultCanTreat } from "@/utils/role";
+import { nanoid } from "nanoid";
+
+const message = useMessage();
+const roleStore = useRoleStore();
+
+const visible = ref(false);
+const loading = ref(false);
+const error = ref("");
+const loadedFrom = ref("");
+const records = ref<MonsterSkillRecord[]>([]);
+const selected = ref<Record<string, boolean>>({});
+const fileInput = ref<HTMLInputElement | null>(null);
+
+const supportsDirectoryPicker = typeof (window as any).showDirectoryPicker === "function";
+
+const selectedRecords = computed(() => records.value.filter((record) => selected.value[record.guid]));
+
+const existingRole = (record: MonsterSkillRecord) =>
+    roleStore.roles.find((role) => role.name === record.name && role.server === record.server);
+
+const reset = () => {
+    error.value = "";
+    loadedFrom.value = "";
+    records.value = [];
+    selected.value = {};
+};
+
+const loadFile = async (file: File, source: string) => {
+    loading.value = true;
+    error.value = "";
+    try {
+        const buffer = await file.arrayBuffer();
+        const parsed = await parseMonsterSkillsDatabase(buffer);
+        if (!parsed.length) {
+            throw new Error("monster_skills.db 里没有角色记录");
+        }
+        records.value = parsed.sort((a, b) => b.time - a.time);
+        selected.value = Object.fromEntries(parsed.map((record) => [record.guid, true]));
+        loadedFrom.value = source;
+    } catch (e: any) {
+        records.value = [];
+        error.value = e?.message || String(e);
+    } finally {
+        loading.value = false;
+    }
+};
+
+const onPickDirectory = async () => {
+    if (!supportsDirectoryPicker) {
+        error.value = "当前浏览器不支持选择文件夹，请使用桌面版 Chrome / Edge，或直接选择 monster_skills.db 文件";
+        return;
+    }
+    reset();
+    loading.value = true;
+    try {
+        const root = await (window as any).showDirectoryPicker({ id: "seasun-game", mode: "read" });
+        const file = await readMonsterSkillsFileFromDirectory(root);
+        await loadFile(file, `SeasunGame 目录 · ${file.name}`);
+    } catch (e: any) {
+        if (e?.name !== "AbortError") {
+            error.value = e?.message || String(e);
+        }
+        loading.value = false;
+    }
+};
+
+const onSelectDbFile = (event: Event) => {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    reset();
+    if (file) void loadFile(file, file.name);
+    (event.target as HTMLInputElement).value = "";
+};
+
+const onImport = () => {
+    let added = 0;
+    let updated = 0;
+    for (const record of selectedRecords.value) {
+        const skills = Object.entries(record.levels)
+            .map(([id, level]) => ({ id: Number(id), level }))
+            .filter((item) => Number.isFinite(item.id))
+            .sort((a, b) => a.id - b.id);
+        if (!record.name) continue;
+        const exist = existingRole(record);
+        if (exist) {
+            exist.skills = skills;
+            if (!exist.schoolId && record.force) exist.schoolId = record.force as SchoolIds;
+            if (!exist.gender && record.sex) exist.gender = record.sex === 1 ? "male" : "female";
+            updated++;
+        } else {
+            const id = roleStore.roles.some((role) => role.id === record.guid) ? nanoid() : record.guid;
+            roleStore.roles.push({
+                id,
+                account: record.server || record.region || "未分区服",
+                server: record.server,
+                name: record.name,
+                schoolId: record.force ? (record.force as SchoolIds) : null,
+                gender: record.sex === 1 ? "male" : "female",
+                canTreat: getDefaultCanTreat(record.force as SchoolIds),
+                skills,
+                inventory: [],
+                remark: "",
+            });
+            added++;
+        }
+    }
+    message.success(`导入完成：新增 ${added} 个角色，更新 ${updated} 个角色的技能`);
+    visible.value = false;
+};
+
+const open = () => {
+    reset();
+    visible.value = true;
+};
+
+defineExpose({ open });
+</script>
+
+<style scoped lang="less">
+.u-hidden-file {
+    display: none;
+}
+.u-record-list {
+    max-height: 360px;
+    overflow-y: auto;
+}
+.u-record-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--divider-color);
+}
+.u-record-main {
+    flex: 1;
+    min-width: 0;
+}
+.u-record-name {
+    font-weight: 600;
+}
+.u-record-meta {
+    color: var(--text-color-3);
+    font-size: 12px;
+    line-height: 20px;
+}
+</style>
