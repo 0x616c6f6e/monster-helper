@@ -24,6 +24,7 @@
 import { MonsterSkillBook } from "@/services/game";
 import { useGameStore } from "@/store/game";
 import { iconLink } from "@/utils/game";
+import { EXCHANGE_SEAL_BOOK_ID, TONGBEN_JIEXI_BOOK_ID } from "@/assets/data/game";
 import { groupBy, sumBy } from "lodash";
 
 const props = defineProps<{
@@ -41,7 +42,14 @@ const renderBookItem = computed(() => {
             count: sumBy(bookGroup[key], (item) => item.count ?? 1),
         });
     }
-    return result;
+    // 换将之印、通本固定在最前；招式要诀按重数从高到低排列。
+    const specialRank = (skillId: number) =>
+        skillId === EXCHANGE_SEAL_BOOK_ID ? 0 : skillId === TONGBEN_JIEXI_BOOK_ID ? 1 : 2;
+    return result.sort((a, b) => {
+        const rankDiff = specialRank(a.skillId) - specialRank(b.skillId);
+        if (rankDiff !== 0) return rankDiff;
+        return specialRank(a.skillId) === 2 ? b.level - a.level : 0;
+    });
 });
 
 const emits = defineEmits<{

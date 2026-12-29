@@ -2,14 +2,14 @@
     <div class="m-skill-container">
         <div
             class="m-skill-section"
-            v-for="(skills, level) in displayParseResult"
-            :key="level"
+            v-for="group in displayParseResult"
+            :key="group.level"
         >
-            <div class="m-skill-level">{{ level }}</div>
+            <div class="m-skill-level">{{ group.levelLabel }}</div>
             <div class="m-skill-list">
                 <div
                     class="m-skill-item"
-                    v-for="(skill, index) in skills"
+                    v-for="(skill, index) in group.skills"
                     :key="index"
                 >
                     <img class="u-icon" :src="iconLink(skill.icon)" alt="" />
@@ -30,13 +30,23 @@ const props = defineProps<{
 }>();
 
 const displayParseResult = computed(() => {
-    return chain(props.skills)
+    const groups = chain(props.skills)
         .map((skill) => ({
+            level: skill.level,
             levelLabel: skillLevelLabel[skill.level] || "未知",
             ...useGameStore().getSkillById(skill.id),
         }))
-        .groupBy("levelLabel")
+        .groupBy("level")
         .value();
+    // 按重数从高到低显示：13 重 → 12 重 → … → 1 重。
+    return Object.keys(groups)
+        .map(Number)
+        .sort((a, b) => b - a)
+        .map((level) => ({
+            level,
+            levelLabel: skillLevelLabel[level] || "未知",
+            skills: groups[String(level)],
+        }));
 }); // 技能列表
 </script>
 
