@@ -1,5 +1,6 @@
 import { nextTick, reactive } from "vue";
 import type { Pinia } from "pinia";
+import { createDiscreteApi } from "naive-ui";
 import { useRoleStore } from "@/store/role";
 import { useSettingStore } from "@/store/setting";
 
@@ -13,6 +14,9 @@ import { useSettingStore } from "@/store/setting";
  * 站点内置一枚只授权该数据仓库 Contents 读写的细粒度令牌；访客/设备只需要
  * 输入用户名，不需要自己的 GitHub 账号、令牌或密码。知道用户名的人都能
  * 读取并修改该用户名的云端角色，不要存放敏感信息。
+ *
+ * 上传前会先读云端版本；如果云端记录自上次同步后已被其他设备修改，
+ * 就放弃本次上传，先拉取最新云端内容并提醒用户，避免整份覆盖别人的修改。
  */
 const CLOUD_USER_KEY = "mh-cloud-username";
 const GITHUB_API = "https://api.github.com";
@@ -61,6 +65,24 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let lastRemoteStamp = "";
 let lastSyncedSnapshot = "";
+
+const CLOUD_CHANGED_MESSAGE =
+    "云端已有其他设备的更新，已先同步最新云端内容；你刚才未上传的本地修改已被云端内容替换，请确认后再重新编辑。";
+
+let showNotice: ((text: string) => void) | null = null;
+const notifyCloudChanged = () => {
+    if (typeof document === "undefined") return;
+    if (!showNotice) {
+        const { message } = createDiscreteApi(["message"]);
+        showNotice = (text) =>
+            message.warning(text, {
+                duration: 10000,
+                closable: true,
+                keepAliveOnHover: true,
+            });
+    }
+    showNotice(CLOUD_CHANGED_MESSAGE);
+};
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -215,6 +237,14 @@ export const pushToCloud = async (force = false) => {
         };
         for (let attempt = 0; attempt < 4; attempt++) {
             const { root, sha } = await readCloudFile();
+            const remoteRecord = root.users[cloudSyncState.username];
+            if (remoteRecord && recordStamp(remoteRecord) !== lastRemoteStamp) {
+                // 另一台设备已经改过云端：先同步云端，不拿本地旧快照覆盖它。
+                await applyCloudRecord(remoteRecord);
+                cloudSyncState.error = CLOUD_CHANGED_MESSAGE;
+                notifyCloudChanged();
+                return false;
+            }
             root.users[cloudSyncState.username] = record;
             try {
                 await writeCloudFile(root, sha, `Update roles for ${cloudSyncState.username}`);
