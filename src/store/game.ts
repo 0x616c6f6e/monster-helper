@@ -40,6 +40,16 @@ const withSpecialBooks = (books: MonsterSkillBook[]) => [
     ...books.filter((book) => !specialBooks.some((special) => special.skillId === book.skillId)),
     ...specialBooks,
 ];
+const needsSpecialBookRefresh = (books: MonsterSkillBook[]) =>
+    specialBooks.some((special) => {
+        const existing = books.find((book) => book.skillId === special.skillId);
+        return (
+            !existing ||
+            existing.iconId !== special.iconId ||
+            existing.itemName !== special.itemName ||
+            existing.itemQuality !== special.itemQuality
+        );
+    });
 
 const isRemoteCacheFresh = (lastFetchAt: number, hasData: boolean) => {
     return Boolean(lastFetchAt && hasData && lastFetchAt + remoteCacheDuration > Date.now());
@@ -204,7 +214,7 @@ export const useGameStore = defineStore("game", {
                 this.skills.every((skill) => "inSkillId" in skill) &&
                 this.lastUpdateVersion === (await getCurrentVersion())
             ) {
-                if (specialBooks.some((special) => !this.books.some((book) => book.skillId === special.skillId))) {
+                if (needsSpecialBookRefresh(this.books)) {
                     this.applyMonsterBooks(this.books);
                 }
                 return; // 如果技能已经加载过了，就不再加载
