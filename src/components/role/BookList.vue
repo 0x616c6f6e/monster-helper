@@ -48,7 +48,9 @@ const renderBookItem = computed(() => {
     return result.sort((a, b) => {
         const rankDiff = specialRank(a.skillId) - specialRank(b.skillId);
         if (rankDiff !== 0) return rankDiff;
-        return specialRank(a.skillId) === 2 ? b.level - a.level : 0;
+        if (specialRank(a.skillId) !== 2) return 0;
+        // 重数高的在上；同重数时蓝书（品质 3）排在紫书（品质 4）前面。
+        return b.level - a.level || a.itemQuality - b.itemQuality;
     });
 });
 
