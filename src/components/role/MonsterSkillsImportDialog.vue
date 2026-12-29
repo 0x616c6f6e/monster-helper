@@ -12,7 +12,7 @@
             <n-alert type="info">
                 <n-text>
                     选择 <b>SeasunGame</b> 文件夹，网页会读取
-                    <n-text code>Game\JX3\bin\zhcn_hd\lm#data\!all-users@zhcn_hd\userdata\monster_skills.db</n-text>
+                    <n-text code>Game\JX3\bin\zhcn_hd\interface\lm#data\!all-users@zhcn_hd\userdata\monster_skills.db</n-text>
                     ，自动统计里面的角色、技能等级和精耐。
                 </n-text>
             </n-alert>

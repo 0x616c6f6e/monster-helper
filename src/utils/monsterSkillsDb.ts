@@ -1,7 +1,7 @@
 /**
  * 懒人「百战信息辅助」(LM_Monster) 的数据读取。
  *
- * 数据文件：<SeasunGame>/Game/JX3/bin/zhcn_hd/lm#data/!all-users@zhcn_hd/userdata/monster_skills.db
+ * 数据文件：<SeasunGame>/Game/JX3/bin/zhcn_hd/interface/lm#data/!all-users@zhcn_hd/userdata/monster_skills.db
  * 它是一个普通 SQLite，表 data(key, value) 每行对应一个角色；
  * value 是 LM 的二进制 Lua table（t/s/n/b 标签），包含 spirit / endurance / levels。
  */
@@ -24,6 +24,7 @@ export const MONSTER_DB_PATH_SEGMENTS = [
     "JX3",
     "bin",
     "zhcn_hd",
+    "interface",
     "lm#data",
     "!all-users@zhcn_hd",
     "userdata",
