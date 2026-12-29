@@ -53,7 +53,7 @@
                             </div>
                             <div class="u-record-meta">
                                 数据时间：{{ formatMonsterSnapshotTime(record.time) }}
-                                <n-tag v-if="existingRole(record)" size="small" type="warning" round>已有角色：只更新技能与门派</n-tag>
+                                <n-tag v-if="existingRole(record)" size="small" type="warning" round>已有角色：覆盖更新统计</n-tag>
                                 <n-tag v-else size="small" type="success" round>新角色</n-tag>
                             </div>
                         </div>
@@ -109,13 +109,20 @@ const supportsDirectoryPicker = typeof (window as any).showDirectoryPicker === "
 
 const selectedRecords = computed(() => records.value.filter((record) => selected.value[record.guid]));
 
-const existingRole = (record: MonsterSkillRecord) =>
-    roleStore.roles.find(
+const getRecordAccount = (record: MonsterSkillRecord) =>
+    record.account || record.server || record.region || "未分区服";
+const getRecordGender = (record: MonsterSkillRecord): Gender => (record.sex === 1 ? "male" : "female");
+const existingRole = (record: MonsterSkillRecord) => {
+    const account = getRecordAccount(record);
+    const gender = getRecordGender(record);
+    return roleStore.roles.find(
         (role) =>
-            role.fengyingGuid === record.guid ||
-            role.id === record.guid ||
-            (role.name === record.name && role.server === record.server)
+            role.account === account &&
+            role.server === record.server &&
+            role.name === record.name &&
+            role.gender === gender
     );
+};
 
 const reset = () => {
     error.value = "";
@@ -190,6 +197,8 @@ const onImport = () => {
             .sort((a, b) => a.id - b.id);
         if (!record.name) continue;
         const schoolId = getSchoolIdByForceId(record.force);
+        const account = getRecordAccount(record);
+        const gender = getRecordGender(record);
         const exist = existingRole(record);
         if (exist) {
             exist.skills = skills;
@@ -198,8 +207,8 @@ const onImport = () => {
                 exist.schoolId = schoolId;
                 if (wasDefaultTreat) exist.canTreat = getDefaultCanTreat(schoolId);
             }
-            if (record.sex) exist.gender = record.sex === 1 ? "male" : "female";
-            if (record.account) exist.account = record.account;
+            exist.gender = gender;
+            exist.account = account;
             exist.fengyingGuid = record.guid;
             exist.snapshotTime = record.time * 1000;
             exist.snapshotSource = "fengying";
@@ -209,11 +218,11 @@ const onImport = () => {
             const id = roleStore.roles.some((role) => role.id === record.guid) ? nanoid() : record.guid;
             roleStore.roles.push({
                 id,
-                account: record.account || record.server || record.region || "未分区服",
+                account,
                 server: record.server,
                 name: record.name,
                 schoolId,
-                gender: record.sex === 1 ? "male" : "female",
+                gender,
                 canTreat: getDefaultCanTreat(schoolId),
                 skills,
                 inventory: [],
