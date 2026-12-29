@@ -37,6 +37,14 @@
                 {{ cloudSyncState.username ? `云同步：${cloudSyncState.username}` : "云同步" }}
             </n-button>
             <n-button @click="importDialog?.open()" type="info">从游戏目录导入</n-button>
+            <n-tag
+                v-if="autoImportState.enabled"
+                size="small"
+                round
+                :type="autoImportState.watching ? 'success' : 'warning'"
+            >
+                自动读取{{ autoImportState.watching ? "中" : autoImportState.needsPermission ? "待授权" : "待选目录" }}
+            </n-tag>
             <n-button @click="onCreateRole" type="primary">创建角色</n-button>
             <n-popconfirm @positive-click="useRoleStore().resetCd()">
                 <template #trigger>
@@ -116,6 +124,7 @@ import { getSchoolName, schoolIconLink } from "../utils/game";
 import { useSettingStore } from "@/store/setting";
 import { VueDraggable } from "vue-draggable-plus";
 import { cloudSyncState } from "@/utils/cloudSync";
+import { autoImportState } from "@/utils/autoImport";
 
 const createDialog = ref<InstanceType<typeof RoleCreateDialog> | null>(null);
 const importDialog = ref<InstanceType<typeof MonsterSkillsImportDialog> | null>(null);

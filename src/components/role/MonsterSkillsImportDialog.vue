@@ -38,6 +38,34 @@
                 当前浏览器不支持文件夹选择（需要桌面版 Chrome / Edge），可以点右边“直接选择 monster_skills.db 文件”。
             </n-text>
 
+            <n-flex align="center" :size="8">
+                <n-switch
+                    :value="autoImportState.enabled"
+                    :loading="autoImportState.busy"
+                    @update:value="onToggleAutoImport"
+                />
+                <n-text>自动读取：开启后监控游戏目录里的统计文件，文件变化时自动读取并同步</n-text>
+            </n-flex>
+            <n-alert
+                v-if="autoImportState.enabled"
+                :type="autoImportState.error ? 'warning' : autoImportState.watching ? 'success' : 'default'"
+            >
+                <template v-if="autoImportState.watching">
+                    已开启，正在监视 <b>{{ autoImportState.directoryName || "SeasunGame" }}</b>；文件变化后会自动读取并更新角色（已连接云同步时会自动保存）。
+                    <template v-if="autoImportState.lastImportedAt">
+                        最近自动同步：{{ new Date(autoImportState.lastImportedAt).toLocaleTimeString() }}（{{ autoImportState.lastResult }}）
+                    </template>
+                </template>
+                <template v-else-if="autoImportState.needsPermission">
+                    自动读取已开启，但浏览器需要重新确认文件夹访问权限。
+                    <n-button size="tiny" type="primary" @click="onResumeAutoImport">恢复读取</n-button>
+                </template>
+                <template v-else>
+                    自动读取已开启：请点击上方「选择 SeasunGame 文件夹」完成授权。
+                </template>
+            </n-alert>
+            <n-alert v-if="autoImportState.enabled && autoImportState.error" type="warning" :title="autoImportState.error" />
+
             <n-alert v-if="error" type="error" :title="error" />
             <n-alert v-if="bagError" type="warning" :title="`背包统计读取失败：${bagError}`" />
             <n-text v-if="loadedFrom" depth="3">已读取：{{ loadedFrom }}</n-text>
@@ -103,12 +131,16 @@ import {
     readAccountRoleMapFromSeasunDirectory,
     readBagStatisticsFileFromDirectory,
     readMonsterSkillsFileFromDirectory,
-    type BagSkillBookRecord,
     type MonsterSkillRecord,
 } from "@/utils/monsterSkillsDb";
-import { getSchoolIdByForceId, getSchoolNameByForceId } from "@/utils/game";
-import { getDefaultCanTreat } from "@/utils/role";
-import { nanoid } from "nanoid";
+import { getSchoolNameByForceId } from "@/utils/game";
+import { attachBagBooksToRecords, findExistingRole, importMonsterRecords } from "@/utils/monsterImport";
+import {
+    autoImportState,
+    rememberAutoImportDirectory,
+    resumeAutoImport,
+    setAutoImportEnabled,
+} from "@/utils/autoImport";
 
 const message = useMessage();
 const roleStore = useRoleStore();
@@ -127,29 +159,7 @@ const supportsDirectoryPicker = typeof (window as any).showDirectoryPicker === "
 
 const selectedRecords = computed(() => records.value.filter((record) => selected.value[record.guid]));
 
-const getRecordAccount = (record: MonsterSkillRecord) =>
-    record.account || record.server || record.region || "未分区服";
-const getRecordGender = (record: MonsterSkillRecord): Gender => (record.sex === 1 ? "male" : "female");
-const getStoredGuid = (role: Role) => role.guid || (role as LegacyRole).fengyingGuid || "";
-type LegacyRole = Role & { fengyingGuid?: string };
-const existingRole = (record: MonsterSkillRecord) => {
-    if (record.guid) {
-        const byGuid = roleStore.roles.find((role) => getStoredGuid(role) === record.guid);
-        if (byGuid) return byGuid;
-    }
-    // 迁移旧本地数据：旧版曾移除 GUID；这类角色首次再导入时按四项信息补回 GUID。
-    // 已有 GUID 的角色只按 GUID 匹配，不会因为同名同区服被误更新。
-    const account = getRecordAccount(record);
-    const gender = getRecordGender(record);
-    return roleStore.roles.find(
-        (role) =>
-            !getStoredGuid(role) &&
-            role.account === account &&
-            role.server === record.server &&
-            role.name === record.name &&
-            role.gender === gender
-    );
-};
+const existingRole = (record: MonsterSkillRecord) => findExistingRole(roleStore.roles, record);
 
 const reset = () => {
     error.value = "";
@@ -161,25 +171,6 @@ const reset = () => {
 
 const inventoryBookCount = (inventory?: SkillBook[]) =>
     (inventory || []).reduce((total, book) => total + (book.count ?? 1), 0);
-
-const attachBagBooks = (bagRows: Record<string, BagSkillBookRecord[]>) => {
-    const bookByName = new Map(gameStore.books.map((book) => [book.itemName, book]));
-    for (const record of records.value) {
-        const inventory: SkillBook[] = [];
-        let exchangeSealCount = 0;
-        for (const row of bagRows[record.guid] || []) {
-            if (row.name === "换将之印") {
-                exchangeSealCount += row.count;
-                continue;
-            }
-            const book = bookByName.get(row.name);
-            if (!book) continue;
-            inventory.push({ id: book.skillId, level: book.level, count: row.count });
-        }
-        record.inventory = inventory;
-        record.exchangeSealCount = exchangeSealCount;
-    }
-};
 
 const loadFile = async (file: File, source: string) => {
     loading.value = true;
@@ -210,6 +201,7 @@ const onPickDirectory = async () => {
     loading.value = true;
     try {
         const root = await (window as any).showDirectoryPicker({ id: "seasun-game", mode: "read" });
+        await rememberAutoImportDirectory(root);
         const file = await readMonsterSkillsFileFromDirectory(root);
         let accountMap: Record<string, string[]> = {};
         try {
@@ -228,7 +220,7 @@ const onPickDirectory = async () => {
                 await gameStore.fetchSkills();
                 const bagFile = await readBagStatisticsFileFromDirectory(root);
                 const bagRows = await parseBagStatisticsDatabase(await bagFile.arrayBuffer());
-                attachBagBooks(bagRows);
+                attachBagBooksToRecords(records.value, bagRows, gameStore.books);
             } catch (e: any) {
                 bagError.value = e?.message || String(e);
             } finally {
@@ -251,58 +243,26 @@ const onSelectDbFile = (event: Event) => {
 };
 
 const onImport = () => {
-    let added = 0;
-    let updated = 0;
-    for (const record of selectedRecords.value) {
-        const skills = Object.entries(record.levels)
-            .map(([id, level]) => ({ id: Number(id), level }))
-            .filter((item) => Number.isFinite(item.id) && item.level > 0)
-            .sort((a, b) => a.id - b.id);
-        if (!record.name) continue;
-        const schoolId = getSchoolIdByForceId(record.force);
-        const account = getRecordAccount(record);
-        const gender = getRecordGender(record);
-        const exist = existingRole(record);
-        if (exist) {
-            exist.guid = record.guid;
-            exist.name = record.name;
-            exist.server = record.server;
-            exist.skills = skills;
-            if (record.inventory !== undefined) exist.inventory = record.inventory;
-            if (record.exchangeSealCount !== undefined) exist.exchangeSealCount = record.exchangeSealCount;
-            if (schoolId) {
-                const wasDefaultTreat = exist.canTreat === undefined || exist.canTreat === getDefaultCanTreat(exist.schoolId);
-                exist.schoolId = schoolId;
-                if (wasDefaultTreat) exist.canTreat = getDefaultCanTreat(schoolId);
-            }
-            exist.gender = gender;
-            exist.account = account;
-            exist.snapshotTime = record.time * 1000;
-            exist.snapshotSource = "fengying";
-            if (exist.canTreat === undefined) exist.canTreat = getDefaultCanTreat(exist.schoolId);
-            updated++;
-        } else {
-            roleStore.roles.push({
-                id: nanoid(),
-                account,
-                server: record.server,
-                name: record.name,
-                schoolId,
-                gender,
-                canTreat: getDefaultCanTreat(schoolId),
-                skills,
-                inventory: record.inventory ?? [],
-                exchangeSealCount: record.exchangeSealCount ?? 0,
-                remark: "",
-                guid: record.guid,
-                snapshotTime: record.time * 1000,
-                snapshotSource: "fengying",
-            });
-            added++;
-        }
-    }
-    message.success(`导入完成：新增 ${added} 个角色，更新 ${updated} 个角色的技能`);
+    const result = importMonsterRecords(roleStore, selectedRecords.value);
+    message.success(`导入完成：新增 ${result.added} 个角色，更新 ${result.updated} 个角色的技能`);
     visible.value = false;
+};
+
+const onToggleAutoImport = async (value: boolean) => {
+    await setAutoImportEnabled(value);
+    if (!value) {
+        message.info("自动读取已关闭");
+        return;
+    }
+    if (autoImportState.watching) message.success("自动读取已开启");
+    else if (autoImportState.needsPermission) message.warning("自动读取已开启，请确认文件夹访问权限");
+    else message.info("自动读取已开启，请选择 SeasunGame 文件夹完成授权");
+};
+
+const onResumeAutoImport = async () => {
+    const ok = await resumeAutoImport(true);
+    if (ok) message.success("已恢复自动读取");
+    else if (autoImportState.needsPermission) message.warning("需要允许访问文件夹后才能自动读取");
 };
 
 const open = () => {

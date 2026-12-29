@@ -8,6 +8,7 @@ import { nanoid } from "nanoid";
 import { useRoleStore } from "./store/role";
 import { migrateLegacyStatBackgrounds, useSettingStore } from "./store/setting";
 import { initCloudSync } from "./utils/cloudSync";
+import { initAutoImport } from "./utils/autoImport";
 
 const app = createApp(App);
 
@@ -53,5 +54,6 @@ if (remappedRoleIds.size) {
 migrateLegacyStatBackgrounds(settingStore);
 
 initCloudSync(pinia);
+initAutoImport(pinia);
 
 app.mount("#app");
