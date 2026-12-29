@@ -123,12 +123,14 @@ export const useRoleStore = defineStore("role", {
                 if (skill.level > skillLevelCount.length - 1) continue; // 超出范围的技能等级
                 skillLevelCount[skill.level] += 1;
             }
-            // 「相同重数」按同一等级的技能本数算：取各等级里最多的一档
-            const maxSameLevelCount = Math.max(...skillLevelCount);
-            for (const [index, threshold] of sameLevelCollectThresholds.entries()) {
-                if (maxSameLevelCount >= threshold) {
-                    result.spirit += sameLevelCollectBonus[index];
-                    result.endurance += sameLevelCollectBonus[index];
+            // 「相同重数」按同一等级的技能本数分别计算：每个重数达到对应档位就增加精耐
+            for (const [level, bonusByThreshold] of sameLevelCollectBonus.entries()) {
+                const count = skillLevelCount[level] || 0;
+                for (const [index, threshold] of sameLevelCollectThresholds.entries()) {
+                    if (count >= threshold) {
+                        result.spirit += bonusByThreshold[index];
+                        result.endurance += bonusByThreshold[index];
+                    }
                 }
             }
             result.threeSkillSpiritEndurance = result.spirit;

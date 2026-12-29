@@ -48,12 +48,13 @@
                             <div class="u-record-name">{{ record.name || "(未命名)" }}</div>
                             <div class="u-record-meta">
                                 {{ record.region }}/{{ record.server }} · 账号 {{ record.account || "未匹配" }} ·
+                                门派 {{ getSchoolNameByForceId(record.force) }} ·
                                 技能 {{ Object.keys(record.levels).length }} 个 ·
                                 精 {{ record.spirit }} / 耐 {{ record.endurance }}
                             </div>
                             <div class="u-record-meta">
                                 数据时间：{{ formatMonsterSnapshotTime(record.time) }}
-                                <n-tag v-if="existingRole(record)" size="small" type="warning" round>已有角色：只更新技能</n-tag>
+                                <n-tag v-if="existingRole(record)" size="small" type="warning" round>已有角色：只更新技能与门派</n-tag>
                                 <n-tag v-else size="small" type="success" round>新角色</n-tag>
                             </div>
                         </div>
@@ -90,6 +91,7 @@ import {
     readMonsterSkillsFileFromDirectory,
     type MonsterSkillRecord,
 } from "@/utils/monsterSkillsDb";
+import { getSchoolIdByForceId, getSchoolNameByForceId } from "@/utils/game";
 import { getDefaultCanTreat } from "@/utils/role";
 import { nanoid } from "nanoid";
 
@@ -188,10 +190,15 @@ const onImport = () => {
             .filter((item) => Number.isFinite(item.id) && item.level > 0)
             .sort((a, b) => a.id - b.id);
         if (!record.name) continue;
+        const schoolId = getSchoolIdByForceId(record.force);
         const exist = existingRole(record);
         if (exist) {
             exist.skills = skills;
-            if (record.force) exist.schoolId = record.force as SchoolIds;
+            if (schoolId) {
+                const wasDefaultTreat = exist.canTreat === undefined || exist.canTreat === getDefaultCanTreat(exist.schoolId);
+                exist.schoolId = schoolId;
+                if (wasDefaultTreat) exist.canTreat = getDefaultCanTreat(schoolId);
+            }
             if (record.sex) exist.gender = record.sex === 1 ? "male" : "female";
             if (record.account) exist.account = record.account;
             exist.fengyingGuid = record.guid;
@@ -206,9 +213,9 @@ const onImport = () => {
                 account: record.account || record.server || record.region || "未分区服",
                 server: record.server,
                 name: record.name,
-                schoolId: record.force ? (record.force as SchoolIds) : null,
+                schoolId,
                 gender: record.sex === 1 ? "male" : "female",
-                canTreat: getDefaultCanTreat(record.force as SchoolIds),
+                canTreat: getDefaultCanTreat(schoolId),
                 skills,
                 inventory: [],
                 remark: "",
