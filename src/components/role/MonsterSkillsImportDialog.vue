@@ -209,15 +209,13 @@ const onImport = () => {
             }
             exist.gender = gender;
             exist.account = account;
-            exist.fengyingGuid = record.guid;
             exist.snapshotTime = record.time * 1000;
             exist.snapshotSource = "fengying";
             if (exist.canTreat === undefined) exist.canTreat = getDefaultCanTreat(exist.schoolId);
             updated++;
         } else {
-            const id = roleStore.roles.some((role) => role.id === record.guid) ? nanoid() : record.guid;
             roleStore.roles.push({
-                id,
+                id: nanoid(),
                 account,
                 server: record.server,
                 name: record.name,
@@ -227,7 +225,6 @@ const onImport = () => {
                 skills,
                 inventory: [],
                 remark: "",
-                fengyingGuid: record.guid,
                 snapshotTime: record.time * 1000,
                 snapshotSource: "fengying",
             });

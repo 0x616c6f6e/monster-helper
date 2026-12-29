@@ -24,8 +24,6 @@ interface Role {
     tableOrder?: number;
     // 自定义列
     customValue?: Record<string, CustomStatValue>;
-    // 懒人/枫影百战统计快照来源
-    fengyingGuid?: string;
     /** 快照时间（毫秒时间戳） */
     snapshotTime?: number;
     snapshotSource?: "fengying";

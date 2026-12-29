@@ -4,6 +4,9 @@ import "tailwindcss/index.css";
 import { createRouter } from "./router";
 import { createPinia } from 'pinia'
 import storage from "./store/plugins/storage.ts";
+import { nanoid } from "nanoid";
+import { useRoleStore } from "./store/role";
+import { useSettingStore } from "./store/setting";
 
 const app = createApp(App);
 
@@ -13,5 +16,32 @@ app.use(router);
 const pinia = createPinia()
 pinia.use(storage);
 app.use(pinia);
+
+// 旧版导入曾把懒人数据库的 GUID 直接当作站内角色 id，并额外保存 fengyingGuid。
+// GUID 不展示也不需要持久化；迁移成站内随机 id，并同步更新设置里引用的角色 id。
+const roleStore = useRoleStore(pinia);
+const settingStore = useSettingStore(pinia);
+const remappedRoleIds = new Map<string, string>();
+type LegacyRole = Role & { fengyingGuid?: string };
+for (const role of roleStore.roles) {
+    const legacyRole = role as LegacyRole;
+    const legacyGuid = legacyRole.fengyingGuid;
+    const looksLikeLegacyGuid = Boolean(role.id && /^\d{15,}$/.test(role.id));
+    if (role.id && (legacyGuid === role.id || (!legacyGuid && looksLikeLegacyGuid))) {
+        const nextId = nanoid();
+        remappedRoleIds.set(role.id, nextId);
+        role.id = nextId;
+    }
+    if (legacyGuid !== undefined) delete legacyRole.fengyingGuid;
+}
+if (remappedRoleIds.size) {
+    const remapIds = (ids?: string[]) => (ids || []).map((id) => remappedRoleIds.get(id) || id);
+    settingStore.stat.selectRoles = remapIds(settingStore.stat.selectRoles);
+    for (const profile of settingStore.statProfiles || []) {
+        profile.stat.selectRoles = remapIds(profile.stat.selectRoles);
+    }
+    settingStore.planning.requiredRoleIds = remapIds(settingStore.planning.requiredRoleIds);
+    settingStore.planning.excludedRoleIds = remapIds(settingStore.planning.excludedRoleIds);
+}
 
 app.mount("#app");
