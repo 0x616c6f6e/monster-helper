@@ -40,6 +40,8 @@ jobs:
         run: npm ci
 
       - name: Build static site
+        env:
+          VITE_CLOUD_DATA_TOKEN: ${{ secrets.CLOUD_DATA_TOKEN }}
         run: |
           npx vite build --base=/monster-helper/
           cp dist/index.html dist/404.html
