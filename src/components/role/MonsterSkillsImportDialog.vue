@@ -47,7 +47,8 @@
                         <div class="u-record-main">
                             <div class="u-record-name">{{ record.name || "(未命名)" }}</div>
                             <div class="u-record-meta">
-                                {{ record.region }}/{{ record.server }} · 技能 {{ Object.keys(record.levels).length }} 个 ·
+                                {{ record.region }}/{{ record.server }} · 账号 {{ record.account || "未匹配" }} ·
+                                技能 {{ Object.keys(record.levels).length }} 个 ·
                                 精 {{ record.spirit }} / 耐 {{ record.endurance }}
                             </div>
                             <div class="u-record-meta">
@@ -59,7 +60,8 @@
                     </div>
                 </div>
                 <n-text depth="3">
-                    数据库里没有游戏账号名，导入时先按区服（如“唯我独尊”）归入账号分组；可在角色页拖动角色到对应账号。
+                    账号名从 userdata\<账号>\<区服>\<服务器>\<角色名>\ 自动反查；匹配不到时先按区服归组，
+                    可在角色页拖动角色到对应账号。
                 </n-text>
             </template>
         </n-flex>
@@ -81,6 +83,7 @@ import { useRoleStore } from "@/store/role";
 import {
     formatMonsterSnapshotTime,
     parseMonsterSkillsDatabase,
+    readAccountRoleMapFromSeasunDirectory,
     readMonsterSkillsFileFromDirectory,
     type MonsterSkillRecord,
 } from "@/utils/monsterSkillsDb";
@@ -142,7 +145,17 @@ const onPickDirectory = async () => {
     try {
         const root = await (window as any).showDirectoryPicker({ id: "seasun-game", mode: "read" });
         const file = await readMonsterSkillsFileFromDirectory(root);
+        let accountMap: Record<string, string[]> = {};
+        try {
+            accountMap = await readAccountRoleMapFromSeasunDirectory(root);
+        } catch {
+            // userdata 缺失时退回按区服分组
+        }
         await loadFile(file, `SeasunGame 目录 · ${file.name}`);
+        for (const record of records.value) {
+            const accounts = accountMap[`${record.server}\u0000${record.name}`];
+            if (accounts && accounts.length === 1) record.account = accounts[0];
+        }
     } catch (e: any) {
         if (e?.name !== "AbortError") {
             error.value = e?.message || String(e);
@@ -177,7 +190,7 @@ const onImport = () => {
             const id = roleStore.roles.some((role) => role.id === record.guid) ? nanoid() : record.guid;
             roleStore.roles.push({
                 id,
-                account: record.server || record.region || "未分区服",
+                account: record.account || record.server || record.region || "未分区服",
                 server: record.server,
                 name: record.name,
                 schoolId: record.force ? (record.force as SchoolIds) : null,

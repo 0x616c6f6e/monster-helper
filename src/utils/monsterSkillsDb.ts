@@ -17,6 +17,8 @@ export interface MonsterSkillRecord {
     endurance: number;
     time: number;
     levels: Record<string, number>;
+    /** 从 userdata\<账号>\<区服>\<角色名> 反查到的游戏账号目录名（数据库本身不含账号）。 */
+    account?: string;
 }
 
 export const MONSTER_DB_PATH_SEGMENTS = [
@@ -189,6 +191,40 @@ export const readMonsterSkillsFileFromDirectory = async (root: any): Promise<Fil
         throw new Error(`没有找到 ${MONSTER_DB_PATH_SEGMENTS.join("\\")}`);
     }
     return handle.getFile();
+};
+
+/**
+ * 从 <SeasunGame>/Game/JX3/bin/zhcn_hd/userdata 读账号归属：
+ * userdata\<账号>\<区服>\<服务器>\<角色名>\...
+ * 返回 `${server}\u0000${roleName}` → 账号名数组（同名同服若出现在多账号下则不唯一）。
+ */
+export const readAccountRoleMapFromSeasunDirectory = async (root: any): Promise<Record<string, string[]>> => {
+    let current = root;
+    for (const segment of ["Game", "JX3", "bin", "zhcn_hd", "userdata"]) {
+        try {
+            current = await current.getDirectoryHandle(segment);
+        } catch {
+            throw new Error(`没有找到 userdata 目录（${segment}）`);
+        }
+    }
+    const result: Record<string, string[]> = {};
+    const entriesOf = (dir: any): AsyncIterable<[string, any]> => dir.entries();
+    for await (const [accountName, accountHandle] of entriesOf(current)) {
+        if (accountHandle.kind !== "directory") continue;
+        for await (const [, regionHandle] of entriesOf(accountHandle)) {
+            if (regionHandle.kind !== "directory") continue;
+            for await (const [, serverHandle] of entriesOf(regionHandle)) {
+                if (serverHandle.kind !== "directory") continue;
+                for await (const [roleName, roleHandle] of entriesOf(serverHandle)) {
+                    if (roleHandle.kind !== "directory") continue;
+                    const key = `${serverHandle.name}\u0000${roleName}`;
+                    if (!result[key]) result[key] = [];
+                    result[key].push(accountName);
+                }
+            }
+        }
+    }
+    return result;
 };
 
 export const formatMonsterSnapshotTime = (epochSeconds: number) => {
