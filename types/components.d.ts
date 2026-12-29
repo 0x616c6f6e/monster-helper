@@ -12,6 +12,7 @@ declare module 'vue' {
     AddCustomStat: typeof import('./../src/components/stat/AddCustomStat.vue')['default']
     BookList: typeof import('./../src/components/role/BookList.vue')['default']
     BookParse: typeof import('./../src/components/role/BookParse.vue')['default']
+    CloudSyncDialog: typeof import('./../src/components/role/CloudSyncDialog.vue')['default']
     CustomColumnManageDialog: typeof import('./../src/components/stat/CustomColumnManageDialog.vue')['default']
     EditableValue: typeof import('./../src/components/common/EditableValue.vue')['default']
     ExportDialog: typeof import('./../src/components/setting/ExportDialog.vue')['default']

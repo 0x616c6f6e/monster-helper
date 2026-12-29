@@ -33,6 +33,9 @@
                     </n-flex>
                 </n-flex>
             </n-popover>
+            <n-button @click="cloudDialog?.open()" :type="cloudSyncState.username ? 'success' : 'info'">
+                {{ cloudSyncState.username ? `云同步：${cloudSyncState.username}` : "云同步" }}
+            </n-button>
             <n-button @click="importDialog?.open()" type="info">从游戏目录导入</n-button>
             <n-button @click="onCreateRole" type="primary">创建角色</n-button>
             <n-popconfirm @positive-click="useRoleStore().resetCd()">
@@ -96,6 +99,7 @@
     <role-create-dialog ref="createDialog" />
     <role-detail-dialog ref="detailDialog" />
     <monster-skills-import-dialog ref="importDialog" />
+    <cloud-sync-dialog ref="cloudDialog" />
 </template>
 
 <script setup lang="ts">
@@ -105,14 +109,17 @@ import { chain, orderBy } from "lodash";
 import RoleCreateDialog from "../components/role/RoleCreateDialog.vue";
 import RoleDetailDialog from "../components/role/RoleDetailDialog.vue";
 import MonsterSkillsImportDialog from "../components/role/MonsterSkillsImportDialog.vue";
+import CloudSyncDialog from "../components/role/CloudSyncDialog.vue";
 import { useRoleStore } from "../store/role";
 import { getSearchKey, matchSearch } from "../utils/search";
 import { getSchoolName, schoolIconLink } from "../utils/game";
 import { useSettingStore } from "@/store/setting";
 import { VueDraggable } from "vue-draggable-plus";
+import { cloudSyncState } from "@/utils/cloudSync";
 
 const createDialog = ref<InstanceType<typeof RoleCreateDialog> | null>(null);
 const importDialog = ref<InstanceType<typeof MonsterSkillsImportDialog> | null>(null);
+const cloudDialog = ref<InstanceType<typeof CloudSyncDialog> | null>(null);
 const message = useMessage();
 const route = useRoute();
 const router = useRouter();

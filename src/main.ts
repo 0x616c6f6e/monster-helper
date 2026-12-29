@@ -7,6 +7,7 @@ import storage from "./store/plugins/storage.ts";
 import { nanoid } from "nanoid";
 import { useRoleStore } from "./store/role";
 import { useSettingStore } from "./store/setting";
+import { initCloudSync } from "./utils/cloudSync";
 
 const app = createApp(App);
 
@@ -43,5 +44,7 @@ if (remappedRoleIds.size) {
     settingStore.planning.requiredRoleIds = remapIds(settingStore.planning.requiredRoleIds);
     settingStore.planning.excludedRoleIds = remapIds(settingStore.planning.excludedRoleIds);
 }
+
+initCloudSync(pinia);
 
 app.mount("#app");
