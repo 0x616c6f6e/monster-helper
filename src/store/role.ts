@@ -123,9 +123,10 @@ export const useRoleStore = defineStore("role", {
                 if (skill.level > skillLevelCount.length - 1) continue; // 超出范围的技能等级
                 skillLevelCount[skill.level] += 1;
             }
-            // 「相同重数」按同一等级的技能本数分别计算：每个重数达到对应档位就增加精耐
+            // 收集是包含关系：有 N 重技能也视为已收集 1..N 重各一本，
+            // 因此每个重数按「该重数及以上的技能数」判断 3/10/20 本档位。
             for (const [level, bonusByThreshold] of sameLevelCollectBonus.entries()) {
-                const count = skillLevelCount[level] || 0;
+                const count = skillLevelCount.slice(level).reduce((total, value) => total + value, 0);
                 for (const [index, threshold] of sameLevelCollectThresholds.entries()) {
                     if (count >= threshold) {
                         result.spirit += bonusByThreshold[index];

@@ -49,8 +49,7 @@
                             <div class="u-record-meta">
                                 {{ record.region }}/{{ record.server }} · 账号 {{ record.account || "未匹配" }} ·
                                 门派 {{ getSchoolNameByForceId(record.force) }} ·
-                                技能 {{ Object.keys(record.levels).length }} 个 ·
-                                精 {{ record.spirit }} / 耐 {{ record.endurance }}
+                                技能 {{ Object.keys(record.levels).length }} 个
                             </div>
                             <div class="u-record-meta">
                                 数据时间：{{ formatMonsterSnapshotTime(record.time) }}
