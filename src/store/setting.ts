@@ -2,6 +2,55 @@ import { defaultStatColumns } from "@/assets/data/setting";
 import { cloneDeep } from "lodash";
 import { nanoid } from "nanoid";
 
+const DEFAULT_SKILL_BACKGROUNDS = [
+    { level: 13, color: "#FC9C2D8A" },
+    { level: 12, color: "#9A11988A" },
+];
+const LEGACY_SKILL_BACKGROUND_COLORS: Record<number, string> = {
+    10: "#FC9C2D8A",
+    9: "#9A11988A",
+};
+
+/**
+ * 新赛季 13 重上限后，旧赛季默认的 10 重 / 9 重特殊染色改到 13 重 / 12 重：
+ * 删除旧的 9/10 重项，把颜色搬到 12/13 重（已有 12/13 重配置时不覆盖）。
+ */
+const migrateStatBackground = (stat?: StatProfileSetting): boolean => {
+    const background = stat?.background;
+    if (!Array.isArray(background)) return false;
+    let changed = false;
+    for (const [fromLevel, toLevel] of [
+        [10, 13],
+        [9, 12],
+    ] as const) {
+        const legacy = background.find((item) => item.level === fromLevel);
+        if (!legacy) continue;
+        const movedColor = legacy.color || LEGACY_SKILL_BACKGROUND_COLORS[fromLevel];
+        for (let index = background.length - 1; index >= 0; index--) {
+            if (background[index].level === fromLevel) {
+                background.splice(index, 1);
+                changed = true;
+            }
+        }
+        if (!background.some((item) => item.level === toLevel)) {
+            background.push({ level: toLevel, color: movedColor });
+            changed = true;
+        }
+    }
+    return changed;
+};
+
+export const migrateLegacyStatBackgrounds = (store: {
+    stat: StatProfileSetting;
+    statProfiles?: StatProfile[];
+}): boolean => {
+    let changed = migrateStatBackground(store.stat);
+    for (const profile of store.statProfiles || []) {
+        if (profile?.stat && migrateStatBackground(profile.stat)) changed = true;
+    }
+    return changed;
+};
+
 const createDefaultStatSetting = (): StatProfileSetting => ({
     enableEdit: false,
     dragSortList: [],
@@ -18,16 +67,7 @@ const createDefaultStatSetting = (): StatProfileSetting => ({
         fontSize: null,
         fontWeight: null,
     },
-    background: [
-        {
-            level: 10,
-            color: "#FC9C2D8A",
-        },
-        {
-            level: 9,
-            color: "#9A11988A",
-        },
-    ],
+    background: cloneDeep(DEFAULT_SKILL_BACKGROUNDS),
     sort: [],
     skillColumnWidth: 40,
 });

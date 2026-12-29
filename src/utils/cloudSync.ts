@@ -2,7 +2,7 @@ import { nextTick, reactive } from "vue";
 import type { Pinia } from "pinia";
 import { createDiscreteApi } from "naive-ui";
 import { useRoleStore } from "@/store/role";
-import { useSettingStore } from "@/store/setting";
+import { migrateLegacyStatBackgrounds, useSettingStore } from "@/store/setting";
 
 /**
  * 无密码的云同步：用户名就是共享键。
@@ -188,6 +188,7 @@ const applyCloudRecord = async (record: CloudUserRecord) => {
     if (!roleStore) return;
     const snapshot = record.data;
     if (!snapshot || !Array.isArray(snapshot.roles)) throw new Error("云端角色数据格式不正确");
+    let migratedBackgrounds = false;
     applyingRemote = true;
     roleStore.roles = snapshot.roles;
     roleStore.accountOrder = Array.isArray(snapshot.accountOrder) ? snapshot.accountOrder : [];
@@ -199,13 +200,17 @@ const applyCloudRecord = async (record: CloudUserRecord) => {
         if (typeof snapshot.table.activeStatProfileKey === "string") {
             settingStore.activeStatProfileKey = snapshot.table.activeStatProfileKey;
         }
+        migratedBackgrounds = migrateLegacyStatBackgrounds(settingStore);
     }
     await nextTick();
     applyingRemote = false;
     lastRemoteStamp = recordStamp(record);
-    lastSyncedSnapshot = currentSnapshot();
+    // 染色迁移改写后的设置还不等于云端记录：保留旧快照作为已同步基线，
+    // 让自动保存把迁移结果传回云端。
+    lastSyncedSnapshot = migratedBackgrounds ? JSON.stringify(snapshot) : currentSnapshot();
     cloudSyncState.lastSyncedAt = Date.now();
     cloudSyncState.error = "";
+    if (migratedBackgrounds) scheduleCloudPush();
 };
 
 export const scheduleCloudPush = () => {
@@ -239,6 +244,13 @@ export const pushToCloud = async (force = false) => {
             const { root, sha } = await readCloudFile();
             const remoteRecord = root.users[cloudSyncState.username];
             if (remoteRecord && recordStamp(remoteRecord) !== lastRemoteStamp) {
+                if (JSON.stringify(remoteRecord.data) === snapshot) {
+                    // 内容一致（例如另一台设备刚上传了同样的结果），直接接受远端版本。
+                    lastRemoteStamp = recordStamp(remoteRecord);
+                    lastSyncedSnapshot = snapshot;
+                    cloudSyncState.lastSyncedAt = Date.now();
+                    return true;
+                }
                 // 另一台设备已经改过云端：先同步云端，不拿本地旧快照覆盖它。
                 await applyCloudRecord(remoteRecord);
                 cloudSyncState.error = CLOUD_CHANGED_MESSAGE;
