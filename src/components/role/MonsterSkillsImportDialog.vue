@@ -63,6 +63,9 @@
                     账号名从 userdata\<账号>\<区服>\<服务器>\<角色名>\ 自动反查；匹配不到时先按区服归组，
                     可在角色页拖动角色到对应账号。
                 </n-text>
+                <n-text depth="3">
+                    精耐不手填：导入只写技能等级，角色页会按新赛季 13 重系数自动算出精神/耐力。
+                </n-text>
             </template>
         </n-flex>
 
@@ -106,7 +109,12 @@ const supportsDirectoryPicker = typeof (window as any).showDirectoryPicker === "
 const selectedRecords = computed(() => records.value.filter((record) => selected.value[record.guid]));
 
 const existingRole = (record: MonsterSkillRecord) =>
-    roleStore.roles.find((role) => role.name === record.name && role.server === record.server);
+    roleStore.roles.find(
+        (role) =>
+            role.fengyingGuid === record.guid ||
+            role.id === record.guid ||
+            (role.name === record.name && role.server === record.server)
+    );
 
 const reset = () => {
     error.value = "";
@@ -177,14 +185,19 @@ const onImport = () => {
     for (const record of selectedRecords.value) {
         const skills = Object.entries(record.levels)
             .map(([id, level]) => ({ id: Number(id), level }))
-            .filter((item) => Number.isFinite(item.id))
+            .filter((item) => Number.isFinite(item.id) && item.level > 0)
             .sort((a, b) => a.id - b.id);
         if (!record.name) continue;
         const exist = existingRole(record);
         if (exist) {
             exist.skills = skills;
-            if (!exist.schoolId && record.force) exist.schoolId = record.force as SchoolIds;
-            if (!exist.gender && record.sex) exist.gender = record.sex === 1 ? "male" : "female";
+            if (record.force) exist.schoolId = record.force as SchoolIds;
+            if (record.sex) exist.gender = record.sex === 1 ? "male" : "female";
+            if (record.account) exist.account = record.account;
+            exist.fengyingGuid = record.guid;
+            exist.snapshotTime = record.time * 1000;
+            exist.snapshotSource = "fengying";
+            if (exist.canTreat === undefined) exist.canTreat = getDefaultCanTreat(exist.schoolId);
             updated++;
         } else {
             const id = roleStore.roles.some((role) => role.id === record.guid) ? nanoid() : record.guid;
@@ -199,6 +212,9 @@ const onImport = () => {
                 skills,
                 inventory: [],
                 remark: "",
+                fengyingGuid: record.guid,
+                snapshotTime: record.time * 1000,
+                snapshotSource: "fengying",
             });
             added++;
         }

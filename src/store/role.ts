@@ -1,13 +1,15 @@
 import {
     bossList,
     levelSpiritEnduranceCoef,
+    MAX_SKILL_LEVEL,
     noSpiritEnduranceSkills,
     noThreeLevelSpiritEnduranceSkills,
+    sameLevelCollectBonus,
+    sameLevelCollectThresholds,
     teachSpritEnduranceRequire,
-    threeLevelSpiritEndurance,
 } from "@/assets/data/game";
 import { useGameStore } from "./game";
-import { chain, countBy, sum } from "lodash";
+import { chain, countBy } from "lodash";
 import { useSettingStore } from "./setting";
 import { setCustomRoleValue } from "@/utils/stat-custom";
 
@@ -100,7 +102,7 @@ export const useRoleStore = defineStore("role", {
             let result: SpiritAndEnduranceCalcResult = {
                 spirit: 10000,
                 endurance: 10000,
-                teach: Array.from({ length: 11 }, () => []) as string[][],
+                teach: Array.from({ length: MAX_SKILL_LEVEL + 1 }, () => []) as string[][],
                 threeSkillSpiritEndurance: 0,
                 bossSpiritEndurance: {} as Record<
                     string,
@@ -114,19 +116,19 @@ export const useRoleStore = defineStore("role", {
                 >,
             }; // 精耐初始值
             if (!role.skills?.length) return result;
-            // 1. 三本技能书判断
-            const skillLevelCount = Array.from({ length: threeLevelSpiritEndurance.length }, () => 0);
+            // 1. 新版“重数收集”成就：首次收集 3/10/20 本相同重数的招式
+            const skillLevelCount = Array.from({ length: MAX_SKILL_LEVEL + 1 }, () => 0);
             for (const skill of role.skills) {
                 if (noThreeLevelSpiritEnduranceSkills.has(skill.id)) continue;
                 if (skill.level > skillLevelCount.length - 1) continue; // 超出范围的技能等级
                 skillLevelCount[skill.level] += 1;
             }
-            for (const [level, value] of threeLevelSpiritEndurance.entries()) {
-                // 统计大于等于该等级的所有技能数量
-                const count = sum(skillLevelCount.slice(level));
-                if (count >= 3) {
-                    result.spirit += value;
-                    result.endurance += value;
+            // 「相同重数」按同一等级的技能本数算：取各等级里最多的一档
+            const maxSameLevelCount = Math.max(...skillLevelCount);
+            for (const [index, threshold] of sameLevelCollectThresholds.entries()) {
+                if (maxSameLevelCount >= threshold) {
+                    result.spirit += sameLevelCollectBonus[index];
+                    result.endurance += sameLevelCollectBonus[index];
                 }
             }
             result.threeSkillSpiritEndurance = result.spirit;

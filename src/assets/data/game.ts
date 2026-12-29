@@ -259,12 +259,38 @@ const _bossList = [
         skillAlias: "罗伊客",
         coef: [0.4, 0.6],
     },
+    // 50 级第一赛季新增首领（线上文章 boss-list 尚未更新，先补本地）
+    // 精耐系数来自 jx3box《50级·百战异闻录第一赛季》新增收集表：
+    // 哈桑 精神0.3/耐力0.7，雨卓承 0.6/0.4，雨卓承·隐居 0.6/0.4
+    {
+        name: "哈桑",
+        alias: [],
+        skillAlias: "哈桑",
+        coef: [0.3, 0.7],
+    },
+    {
+        name: "雨卓承",
+        alias: [],
+        skillAlias: "雨卓承",
+        coef: [0.6, 0.4],
+    },
+    {
+        name: "雨卓承·隐居",
+        alias: [],
+        skillAlias: "雨卓承·隐居",
+        coef: [0.6, 0.4],
+    },
 ] as const;
 
 export const bossList = computed(() => {
     // 线上数据放在文章里，如果能获取到这些数据就用这些，免得赛季更新还要发版
-    let source = useGameStore().bossList as any as typeof _bossList;
+    let source: any[] = useGameStore().bossList as any[];
     if (!source.length) source = [..._bossList];
+    else {
+        // 线上 boss-list 文章更新会滞后：把本地新补的首领合并进去
+        const localOnly = _bossList.filter((local) => !source.some((remote: any) => remote.name === local.name));
+        if (localOnly.length) source = [...source, ...localOnly];
+    }
     return source.map((boss) => ({
         ...boss,
         searchKey: getSearchKey(boss.name, ...boss.alias),
@@ -285,13 +311,18 @@ export type BossName = (typeof bossList.value)[number]["name"];
  * boss技能全收集的等级精耐系数
  * 用于计算角色精耐
  */
-export const levelSpiritEnduranceCoef = [0, 800, 800, 800, 800, 800, 1600, 2400, 4000, 6000, 9000] as const;
+export const levelSpiritEnduranceCoef = [0, 80, 80, 80, 80, 80, 160, 240, 400, 600, 900, 1800, 1900, 3600] as const;
 
 /**
- * 收集三本某等级的技能增加的精耐数值
- * 用于计算角色精耐
+ * 新版“重数收集”成就：首次收集 3/10/20 本相同重数的招式增加精神与耐力上限。
+ * 分档数值官方未公布；3/10/20 档先用三个枫影快照反推的暂定值（合计 7200），
+ * 10 本 / 20 本两档留空，等拿到准确数值再填。
  */
-export const threeLevelSpiritEndurance = [0, 100, 200, 300, 400, 2000, 6000, 8000, 10000, 12000, 14000] as const;
+export const sameLevelCollectThresholds = [3, 10, 20] as const;
+export const sameLevelCollectBonus = [7200, 0, 0] as const;
+
+/** 当前百战赛季的最高招式重数（新版为十三重） */
+export const MAX_SKILL_LEVEL = 13;
 
 /**
  * 不计算精耐的技能列表
