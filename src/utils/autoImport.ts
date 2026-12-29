@@ -3,7 +3,7 @@ import type { Pinia } from "pinia";
 import { createDiscreteApi } from "naive-ui";
 import { useRoleStore } from "@/store/role";
 import { useGameStore } from "@/store/game";
-import { cloudSyncState } from "@/utils/cloudSync";
+import { cloudSyncState, pullFromCloud } from "@/utils/cloudSync";
 import { attachBagBooksToRecords, importMonsterRecords } from "@/utils/monsterImport";
 import {
     parseBagStatisticsDatabase,
@@ -17,15 +17,16 @@ import {
  * 自动读取游戏目录里的统计文件：
  * - 开关状态保存在 localStorage，刷新 / 重新打开网页仍然是打开状态；
  * - SeasunGame 目录句柄保存在 IndexedDB，下次打开尝试直接恢复读取；
- * - 打开开关后每 3 秒检查 monster_skills.db / bag_stat.v4.db 的大小和修改时间，
- *   有变化就重新解析并更新角色（修改会自动触发云同步）。
+ * - 打开开关后每 30 秒和云端同步一样检查一次：先读云端（拉取别的设备的修改），
+ *   再检查 monster_skills.db / bag_stat.v4.db 的大小和修改时间；本地有变化就
+ *   重新解析并更新角色（修改随后会自动上传云端）。
  */
 const ENABLED_KEY = "mh-auto-import-enabled";
 const SIGNATURE_KEY = "mh-auto-import-signature";
 const DB_NAME = "monster-helper-auto-import";
 const DB_STORE = "handles";
 const HANDLE_KEY = "seasun-game";
-const POLL_INTERVAL = 3000;
+const POLL_INTERVAL = 30000;
 const CHANGE_DEBOUNCE = 800;
 
 export const autoImportState = reactive({
@@ -145,6 +146,21 @@ const waitForCloudIdle = async () => {
     await sleep(80);
 };
 
+/** 每轮自动读取的顺序：先拉云端，再读本地统计文件。 */
+const pullCloudBeforeLocal = async (): Promise<boolean> => {
+    if (!cloudSyncState.username) return true;
+    await waitForCloudIdle();
+    if (!autoImportState.enabled) return false;
+    let result = await pullFromCloud();
+    if (!result.ok && result.reason === "busy") {
+        await waitForCloudIdle();
+        result = await pullFromCloud();
+    }
+    // 本机有未保存的改动时，云端拉取会跳过；先让自动保存处理，本轮不覆盖本地。
+    if (!result.ok && result.reason === "local-dirty") return false;
+    return true;
+};
+
 const runAutoImport = async (signature: string) => {
     if (!roleStore || !gameStore || !directoryHandle) return;
     autoImportState.busy = true;
@@ -200,9 +216,10 @@ const runAutoImport = async (signature: string) => {
 
 const checkForChanges = async (reason: "poll" | "focus" | "startup") => {
     if (!autoImportState.enabled || !autoImportState.watching || !directoryHandle || checking) return;
-    if (reason === "poll" && typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    if (reason !== "startup" && typeof document !== "undefined" && document.visibilityState === "hidden") return;
     checking = true;
     try {
+        if (!(await pullCloudBeforeLocal())) return;
         const current = await readSignature(directoryHandle);
         autoImportState.lastCheckedAt = Date.now();
         if (autoImportState.error.startsWith("检查统计文件失败")) autoImportState.error = "";
@@ -217,7 +234,6 @@ const checkForChanges = async (reason: "poll" | "focus" | "startup") => {
         const stable = await readSignature(directoryHandle);
         if (stable !== current) return;
         if (!autoImportState.enabled) return;
-        if (reason === "startup") await waitForCloudIdle();
         await runAutoImport(stable);
     } catch (error) {
         autoImportState.error = `检查统计文件失败：${messageOf(error)}`;
