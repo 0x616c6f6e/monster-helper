@@ -36,7 +36,7 @@ const sexMap: Record<number, Gender | null> = {
     2: "female",
 };
 export const getMonsterSkills = async () => {
-    return fetch(`${url.node}/monster/skills`)
+    return fetch(`${url.node}/monster/skills.json`)
         .then((res) => res.json())
         .then((data) => {
             return data as ResponsePagedData<MonsterSkillRaw>;
@@ -80,7 +80,7 @@ export interface MonsterSkillBook {
     count?: number;
 }
 export const getMonsterBooks = async () => {
-    return fetch(`${url.node}/monster/books`)
+    return fetch(`${url.node}/monster/books.json`)
         .then((res) => res.json())
         .then((res) => {
             return res.data as ResponseData<MonsterSkillBook>;
@@ -99,7 +99,7 @@ export interface MonsterBossRaw {
 }
 
 export const getMonsterBosses = async () => {
-    return fetch(`${url.node}/monster/boss`)
+    return fetch(`${url.node}/monster/boss.json`)
         .then((res) => res.json())
         .then((res) => {
             return res as ResponseData<MonsterBossRaw>;
@@ -114,7 +114,7 @@ export interface MonsterEffectRaw {
 }
 
 export const getMonsterEffects = async () => {
-    return fetch(`${url.node}/monster/effects`)
+    return fetch(`${url.node}/monster/effects.json`)
         .then((res) => res.json())
         .then((res) => {
             return res as ResponseData<MonsterEffectRaw>;
