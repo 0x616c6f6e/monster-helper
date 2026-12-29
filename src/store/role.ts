@@ -1,4 +1,5 @@
 import {
+    baseSpiritEndurance,
     bossList,
     levelSpiritEnduranceCoef,
     MAX_SKILL_LEVEL,
@@ -100,8 +101,8 @@ export const useRoleStore = defineStore("role", {
         },
         _calcSpiritAndEndurance(role: Role): SpiritAndEnduranceCalcResult {
             let result: SpiritAndEnduranceCalcResult = {
-                spirit: 10000,
-                endurance: 10000,
+                spirit: baseSpiritEndurance,
+                endurance: baseSpiritEndurance,
                 teach: Array.from({ length: MAX_SKILL_LEVEL + 1 }, () => []) as string[][],
                 threeSkillSpiritEndurance: 0,
                 bossSpiritEndurance: {} as Record<

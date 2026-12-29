@@ -307,6 +307,9 @@ export const getBossExtraDrop = (bossName: string) => {
 
 export type BossName = (typeof bossList.value)[number]["name"];
 
+/** 50 级第一赛季的基础精神/耐力上限（旧赛季为 10000） */
+export const baseSpiritEndurance = 1000;
+
 /**
  * boss技能全收集的等级精耐系数
  * 用于计算角色精耐
