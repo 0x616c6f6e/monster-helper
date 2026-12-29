@@ -70,6 +70,9 @@
                     可在角色页拖动角色到对应账号。
                 </n-text>
                 <n-text depth="3">
+                    角色身份按游戏 GUID 识别：同 GUID 覆盖更新（改名、转服、转账号后仍认同一角色），不同 GUID 新建角色。
+                </n-text>
+                <n-text depth="3">
                     精耐不手填：导入只写技能等级，角色页会按新赛季 13 重系数自动算出精神/耐力。
                 </n-text>
             </template>
@@ -124,11 +127,20 @@ const selectedRecords = computed(() => records.value.filter((record) => selected
 const getRecordAccount = (record: MonsterSkillRecord) =>
     record.account || record.server || record.region || "未分区服";
 const getRecordGender = (record: MonsterSkillRecord): Gender => (record.sex === 1 ? "male" : "female");
+const getStoredGuid = (role: Role) => role.guid || (role as LegacyRole).fengyingGuid || "";
+type LegacyRole = Role & { fengyingGuid?: string };
 const existingRole = (record: MonsterSkillRecord) => {
+    if (record.guid) {
+        const byGuid = roleStore.roles.find((role) => getStoredGuid(role) === record.guid);
+        if (byGuid) return byGuid;
+    }
+    // 迁移旧本地数据：旧版曾移除 GUID；这类角色首次再导入时按四项信息补回 GUID。
+    // 已有 GUID 的角色只按 GUID 匹配，不会因为同名同区服被误更新。
     const account = getRecordAccount(record);
     const gender = getRecordGender(record);
     return roleStore.roles.find(
         (role) =>
+            !getStoredGuid(role) &&
             role.account === account &&
             role.server === record.server &&
             role.name === record.name &&
@@ -243,6 +255,9 @@ const onImport = () => {
         const gender = getRecordGender(record);
         const exist = existingRole(record);
         if (exist) {
+            exist.guid = record.guid;
+            exist.name = record.name;
+            exist.server = record.server;
             exist.skills = skills;
             if (record.inventory !== undefined) exist.inventory = record.inventory;
             if (schoolId) {
@@ -268,6 +283,7 @@ const onImport = () => {
                 skills,
                 inventory: record.inventory ?? [],
                 remark: "",
+                guid: record.guid,
                 snapshotTime: record.time * 1000,
                 snapshotSource: "fengying",
             });

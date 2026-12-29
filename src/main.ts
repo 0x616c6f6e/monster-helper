@@ -19,7 +19,7 @@ pinia.use(storage);
 app.use(pinia);
 
 // 旧版导入曾把懒人数据库的 GUID 直接当作站内角色 id，并额外保存 fengyingGuid。
-// GUID 不展示也不需要持久化；迁移成站内随机 id，并同步更新设置里引用的角色 id。
+// 角色身份统一保存到 guid；站内 id 改成随机值，并同步更新设置里引用的角色 id。
 const roleStore = useRoleStore(pinia);
 const settingStore = useSettingStore(pinia);
 const remappedRoleIds = new Map<string, string>();
@@ -28,6 +28,10 @@ for (const role of roleStore.roles) {
     const legacyRole = role as LegacyRole;
     const legacyGuid = legacyRole.fengyingGuid;
     const looksLikeLegacyGuid = Boolean(role.id && /^\d{15,}$/.test(role.id));
+    if (!role.guid) {
+        if (legacyGuid) role.guid = legacyGuid;
+        else if (looksLikeLegacyGuid) role.guid = role.id;
+    }
     if (role.id && (legacyGuid === role.id || (!legacyGuid && looksLikeLegacyGuid))) {
         const nextId = nanoid();
         remappedRoleIds.set(role.id, nextId);

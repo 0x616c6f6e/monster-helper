@@ -27,6 +27,8 @@ interface Role {
     /** 快照时间（毫秒时间戳） */
     snapshotTime?: number;
     snapshotSource?: "fengying";
+    /** 游戏角色 GUID（唯一身份标识；转服、改名、转账号后保持不变）。 */
+    guid?: string;
 }
 
 interface RoleSkill {
