@@ -19,6 +19,8 @@ export interface MonsterSkillRecord {
     levels: Record<string, number>;
     /** 从 userdata\<账号>\<区服>\<角色名> 反查到的游戏账号目录名（数据库本身不含账号）。 */
     account?: string;
+    /** 从同目录 role_statistics\bag_stat.v4.db 读到的角色背包/仓库要诀；目录导入失败或旧流程时为空。 */
+    inventory?: SkillBook[];
 }
 
 export const MONSTER_DB_PATH_SEGMENTS = [
@@ -32,6 +34,25 @@ export const MONSTER_DB_PATH_SEGMENTS = [
     "userdata",
     "monster_skills.db",
 ];
+
+export const BAG_STAT_PATH_SEGMENTS = [
+    "Game",
+    "JX3",
+    "bin",
+    "zhcn_hd",
+    "interface",
+    "my#data",
+    "!all-users@zhcn_hd",
+    "userdata",
+    "role_statistics",
+    "bag_stat.v4.db",
+];
+
+export interface BagSkillBookRecord {
+    name: string;
+    quality: number;
+    count: number;
+}
 
 type SqlJsStatic = {
     Database: new (data?: Uint8Array) => {
@@ -171,6 +192,54 @@ export const parseMonsterSkillsDatabase = async (buffer: ArrayBuffer): Promise<M
     }
 };
 
+/**
+ * 读取 my#data 的角色统计背包库（bag_stat.v4.db）。
+ * 只返回每个角色在个人背包/个人仓库中的百战招式要诀和新版「通本·详解」。
+ */
+export const parseBagStatisticsDatabase = async (buffer: ArrayBuffer): Promise<Record<string, BagSkillBookRecord[]>> => {
+    const SQL = await loadSqlJs();
+    const db = new SQL.Database(new Uint8Array(buffer));
+    try {
+        const result = db.exec(`
+            SELECT b.ownerkey AS ownerkey, i.name AS name, MAX(i.quality) AS quality,
+                   SUM(b.bagcount + b.bankcount) AS count
+            FROM BagItems b
+            JOIN ItemInfo i
+              ON i.tabtype = b.tabtype
+             AND i.tabindex = b.tabindex
+             AND i.tabsubindex = b.tabsubindex
+            WHERE (b.bagcount > 0 OR b.bankcount > 0)
+              AND (i.name LIKE '《%》招式要诀·%' OR i.name = '百战招式要诀通本·详解')
+            GROUP BY b.ownerkey, i.name
+        `);
+        if (!result.length) return {};
+        const [columns, rows] = [result[0].columns, result[0].values];
+        const ownerIndex = columns.indexOf("ownerkey");
+        const nameIndex = columns.indexOf("name");
+        const qualityIndex = columns.indexOf("quality");
+        const countIndex = columns.indexOf("count");
+        if (ownerIndex === -1 || nameIndex === -1 || countIndex === -1) {
+            throw new Error("bag_stat.v4.db 结构不符合预期");
+        }
+        const byOwner: Record<string, BagSkillBookRecord[]> = {};
+        for (const row of rows) {
+            const ownerkey = String(row[ownerIndex]);
+            const name = String(row[nameIndex]);
+            const count = Number(row[countIndex]);
+            if (!ownerkey || !name || !Number.isFinite(count) || count <= 0) continue;
+            if (!byOwner[ownerkey]) byOwner[ownerkey] = [];
+            byOwner[ownerkey].push({
+                name,
+                quality: Number(row[qualityIndex]) || 4,
+                count,
+            });
+        }
+        return byOwner;
+    } finally {
+        db.close();
+    }
+};
+
 /** 从用户选择的 SeasunGame 目录句柄出发，按固定路径取 monster_skills.db 文件。 */
 export const readMonsterSkillsFileFromDirectory = async (root: any): Promise<File> => {
     let current = root;
@@ -189,6 +258,28 @@ export const readMonsterSkillsFileFromDirectory = async (root: any): Promise<Fil
         handle = await current.getFileHandle(filename);
     } catch {
         throw new Error(`没有找到 ${MONSTER_DB_PATH_SEGMENTS.join("\\")}`);
+    }
+    return handle.getFile();
+};
+
+/** 从 SeasunGame 目录句柄按固定路径取角色统计背包库 bag_stat.v4.db。 */
+export const readBagStatisticsFileFromDirectory = async (root: any): Promise<File> => {
+    let current = root;
+    for (let i = 0; i < BAG_STAT_PATH_SEGMENTS.length - 1; i++) {
+        try {
+            current = await current.getDirectoryHandle(BAG_STAT_PATH_SEGMENTS[i]);
+        } catch {
+            throw new Error(
+                `没有找到 ${BAG_STAT_PATH_SEGMENTS.slice(0, i + 1).join("\\")}；请确认角色统计插件已生成 bag_stat.v4.db`
+            );
+        }
+    }
+    const filename = BAG_STAT_PATH_SEGMENTS[BAG_STAT_PATH_SEGMENTS.length - 1];
+    let handle: any;
+    try {
+        handle = await current.getFileHandle(filename);
+    } catch {
+        throw new Error(`没有找到 ${BAG_STAT_PATH_SEGMENTS.join("\\")}`);
     }
     return handle.getFile();
 };

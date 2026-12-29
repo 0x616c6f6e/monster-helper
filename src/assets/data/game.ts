@@ -438,6 +438,9 @@ export const bookLearnCost = [
     null, // 9 -> 10 不能通过通本
 ];
 
+/** 新版「百战招式要诀通本·详解」在站内用作虚拟要诀 id（不对应任何已有技能）。 */
+export const TONGBEN_JIEXI_BOOK_ID = 900001;
+
 export const teachSpritEnduranceRequire = [
     null, // 0重无需传功
     15000, // 1重

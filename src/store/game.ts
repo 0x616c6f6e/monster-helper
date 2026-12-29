@@ -2,13 +2,25 @@ import { effects as localMonsterEffects } from "@/assets/data/baizhan_effects";
 import { getMonsterBooks, getMonsterBosses, getMonsterEffects, getMonsterSkills, getWeeklyMonsterMap, MonsterBossRaw, MonsterSkillBook } from "@/services/game";
 import { distance } from "fastest-levenshtein";
 import { groupBy, keyBy } from "lodash";
-import { getBossExtraDrop, SkillLevelLabel, skillLevelLabel } from "@/assets/data/game";
+import { getBossExtraDrop, SkillLevelLabel, skillLevelLabel, TONGBEN_JIEXI_BOOK_ID } from "@/assets/data/game";
 import { getCurrentVersion } from "@/utils/update";
 import { getJx3boxPost } from "@/services/jx3box";
 
 const remoteCacheDuration = 6 * 60 * 60 * 1000;
 const baizhanImageRoot = "https://img.jx3box.com/pve/baizhan/";
 const defaultMonsterBossAvatar = `${baizhanImageRoot}fbcdpanel02_51.png`;
+const tongbenJiexiBook: MonsterSkillBook = {
+    itemId: 0,
+    itemQuality: 4,
+    skillName: "百战招式要诀通本·详解",
+    skillId: TONGBEN_JIEXI_BOOK_ID,
+    iconId: 243,
+    itemName: "百战招式要诀通本·详解",
+    isDirectUpgrade: 1,
+    level: 0,
+};
+const withTongbenJiexiBook = (books: MonsterSkillBook[]) =>
+    books.some((book) => book.skillId === TONGBEN_JIEXI_BOOK_ID) ? books : [...books, tongbenJiexiBook];
 
 const isRemoteCacheFresh = (lastFetchAt: number, hasData: boolean) => {
     return Boolean(lastFetchAt && hasData && lastFetchAt + remoteCacheDuration > Date.now());
@@ -173,6 +185,9 @@ export const useGameStore = defineStore("game", {
                 this.skills.every((skill) => "inSkillId" in skill) &&
                 this.lastUpdateVersion === (await getCurrentVersion())
             ) {
+                if (!this.books.some((book) => book.skillId === TONGBEN_JIEXI_BOOK_ID)) {
+                    this.applyMonsterBooks(this.books);
+                }
                 return; // 如果技能已经加载过了，就不再加载
             }
             await getMonsterSkills().then((res) => {
@@ -180,17 +195,20 @@ export const useGameStore = defineStore("game", {
                 this.skillMap = keyBy(res, "id");
             });
             await getMonsterBooks().then((res) => {
-                this.books = Object.values(res);
-                this.bookMap = groupBy(this.books, "skillId");
-                for (const key in this.bookMap) {
-                    this.bookMap[key] = keyBy(this.bookMap[key], "level");
-                }
-                for (const skill of this.skills) {
-                    skill.books = this.bookMap[skill.id] || [];
-                }
+                this.applyMonsterBooks(Object.values(res));
             });
             this.lastUpdatedAt = Date.now();
             this.lastUpdateVersion = await getCurrentVersion();
+        },
+        applyMonsterBooks(books: MonsterSkillBook[]) {
+            this.books = withTongbenJiexiBook(books);
+            this.bookMap = groupBy(this.books, "skillId");
+            for (const key in this.bookMap) {
+                this.bookMap[key] = keyBy(this.bookMap[key], "level");
+            }
+            for (const skill of this.skills) {
+                skill.books = this.bookMap[skill.id] || [];
+            }
         },
         getSkillById(id: number) {
             return this.skillMap[id] || null;

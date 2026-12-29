@@ -13,7 +13,9 @@
                 <n-text>
                     选择 <b>SeasunGame</b> 文件夹，网页会读取
                     <n-text code>Game\JX3\bin\zhcn_hd\interface\lm#data\!all-users@zhcn_hd\userdata\monster_skills.db</n-text>
-                    ，自动统计里面的角色、技能等级和精耐。
+                    以及
+                    <n-text code>Game\JX3\bin\zhcn_hd\interface\my#data\!all-users@zhcn_hd\userdata\role_statistics\bag_stat.v4.db</n-text>
+                    ，自动统计角色、技能等级、精耐，以及背包中的百战招式要诀和「百战招式要诀通本·详解」数量。
                 </n-text>
             </n-alert>
 
@@ -37,6 +39,7 @@
             </n-text>
 
             <n-alert v-if="error" type="error" :title="error" />
+            <n-alert v-if="bagError" type="warning" :title="`背包统计读取失败：${bagError}`" />
             <n-text v-if="loadedFrom" depth="3">已读取：{{ loadedFrom }}</n-text>
 
             <template v-if="records.length">
@@ -55,6 +58,9 @@
                                 数据时间：{{ formatMonsterSnapshotTime(record.time) }}
                                 <n-tag v-if="existingRole(record)" size="small" type="warning" round>已有角色：覆盖更新统计</n-tag>
                                 <n-tag v-else size="small" type="success" round>新角色</n-tag>
+                            </div>
+                            <div v-if="record.inventory !== undefined" class="u-record-meta">
+                                背包：{{ inventoryBookCount(record.inventory) }} 本招式要诀 / 通本
                             </div>
                         </div>
                     </div>
@@ -83,11 +89,15 @@
 <script setup lang="ts">
 import { useMessage } from "naive-ui";
 import { useRoleStore } from "@/store/role";
+import { useGameStore } from "@/store/game";
 import {
     formatMonsterSnapshotTime,
+    parseBagStatisticsDatabase,
     parseMonsterSkillsDatabase,
     readAccountRoleMapFromSeasunDirectory,
+    readBagStatisticsFileFromDirectory,
     readMonsterSkillsFileFromDirectory,
+    type BagSkillBookRecord,
     type MonsterSkillRecord,
 } from "@/utils/monsterSkillsDb";
 import { getSchoolIdByForceId, getSchoolNameByForceId } from "@/utils/game";
@@ -96,10 +106,12 @@ import { nanoid } from "nanoid";
 
 const message = useMessage();
 const roleStore = useRoleStore();
+const gameStore = useGameStore();
 
 const visible = ref(false);
 const loading = ref(false);
 const error = ref("");
+const bagError = ref("");
 const loadedFrom = ref("");
 const records = ref<MonsterSkillRecord[]>([]);
 const selected = ref<Record<string, boolean>>({});
@@ -126,9 +138,26 @@ const existingRole = (record: MonsterSkillRecord) => {
 
 const reset = () => {
     error.value = "";
+    bagError.value = "";
     loadedFrom.value = "";
     records.value = [];
     selected.value = {};
+};
+
+const inventoryBookCount = (inventory?: SkillBook[]) =>
+    (inventory || []).reduce((total, book) => total + (book.count ?? 1), 0);
+
+const attachBagBooks = (bagRows: Record<string, BagSkillBookRecord[]>) => {
+    const bookByName = new Map(gameStore.books.map((book) => [book.itemName, book]));
+    for (const record of records.value) {
+        const inventory: SkillBook[] = [];
+        for (const row of bagRows[record.guid] || []) {
+            const book = bookByName.get(row.name);
+            if (!book) continue;
+            inventory.push({ id: book.skillId, level: book.level, count: row.count });
+        }
+        record.inventory = inventory;
+    }
 };
 
 const loadFile = async (file: File, source: string) => {
@@ -172,6 +201,19 @@ const onPickDirectory = async () => {
             const accounts = accountMap[`${record.server}\u0000${record.name}`];
             if (accounts && accounts.length === 1) record.account = accounts[0];
         }
+        if (records.value.length) {
+            loading.value = true;
+            try {
+                await gameStore.fetchSkills();
+                const bagFile = await readBagStatisticsFileFromDirectory(root);
+                const bagRows = await parseBagStatisticsDatabase(await bagFile.arrayBuffer());
+                attachBagBooks(bagRows);
+            } catch (e: any) {
+                bagError.value = e?.message || String(e);
+            } finally {
+                loading.value = false;
+            }
+        }
     } catch (e: any) {
         if (e?.name !== "AbortError") {
             error.value = e?.message || String(e);
@@ -202,6 +244,7 @@ const onImport = () => {
         const exist = existingRole(record);
         if (exist) {
             exist.skills = skills;
+            if (record.inventory !== undefined) exist.inventory = record.inventory;
             if (schoolId) {
                 const wasDefaultTreat = exist.canTreat === undefined || exist.canTreat === getDefaultCanTreat(exist.schoolId);
                 exist.schoolId = schoolId;
@@ -223,7 +266,7 @@ const onImport = () => {
                 gender,
                 canTreat: getDefaultCanTreat(schoolId),
                 skills,
-                inventory: [],
+                inventory: record.inventory ?? [],
                 remark: "",
                 snapshotTime: record.time * 1000,
                 snapshotSource: "fengying",

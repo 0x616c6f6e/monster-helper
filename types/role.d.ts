@@ -38,4 +38,7 @@ interface InventoryItem {
     itemId: number;
 }
 
-interface SkillBook extends RoleSkill { }
+interface SkillBook extends RoleSkill {
+    /** 同一物品格堆叠的数量；旧数据没有该字段时按 1 本处理。 */
+    count?: number;
+}

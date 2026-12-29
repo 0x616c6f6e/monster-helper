@@ -269,7 +269,10 @@ const onUseBook = (book: MonsterSkillBook) => {
     const { skillId, level } = book;
     const role = useRoleStore().getRoleById(roleId.value)!;
     const index = role.inventory.findIndex((b) => b.id === skillId && b.level === level);
-    role?.inventory.splice(index, 1);
+    if (index === -1) return;
+    const entry = role.inventory[index];
+    if ((entry.count ?? 1) > 1) entry.count = (entry.count ?? 1) - 1;
+    else role.inventory.splice(index, 1);
 };
 
 defineExpose({

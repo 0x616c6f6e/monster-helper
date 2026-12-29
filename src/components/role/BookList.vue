@@ -24,7 +24,7 @@
 import { MonsterSkillBook } from "@/services/game";
 import { useGameStore } from "@/store/game";
 import { iconLink } from "@/utils/game";
-import { groupBy } from "lodash";
+import { groupBy, sumBy } from "lodash";
 
 const props = defineProps<{
     books: SkillBook[];
@@ -36,7 +36,10 @@ const renderBookItem = computed(() => {
         const book = bookGroup[key][0];
         const skillBook = useGameStore().bookMap?.[book.id]?.[book.level];
         if (!skillBook) continue;
-        result.push({ ...skillBook, count: bookGroup[key].length });
+        result.push({
+            ...skillBook,
+            count: sumBy(bookGroup[key], (item) => item.count ?? 1),
+        });
     }
     return result;
 });
