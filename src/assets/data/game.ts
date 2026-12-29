@@ -440,6 +440,8 @@ export const bookLearnCost = [
 
 /** 新版「百战招式要诀通本·详解」在站内用作虚拟要诀 id（不对应任何已有技能）。 */
 export const TONGBEN_JIEXI_BOOK_ID = 900001;
+/** 换将之印在角色仓库列表中的虚拟要诀 id（数量来自角色 exchangeSealCount）。 */
+export const EXCHANGE_SEAL_BOOK_ID = 900002;
 
 export const teachSpritEnduranceRequire = [
     null, // 0重无需传功

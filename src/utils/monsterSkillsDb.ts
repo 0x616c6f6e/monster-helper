@@ -21,6 +21,8 @@ export interface MonsterSkillRecord {
     account?: string;
     /** 从同目录 role_statistics\bag_stat.v4.db 读到的角色背包/仓库要诀；目录导入失败或旧流程时为空。 */
     inventory?: SkillBook[];
+    /** 从 bag_stat 读到的换将之印数量。 */
+    exchangeSealCount?: number;
 }
 
 export const MONSTER_DB_PATH_SEGMENTS = [
@@ -209,7 +211,11 @@ export const parseBagStatisticsDatabase = async (buffer: ArrayBuffer): Promise<R
              AND i.tabindex = b.tabindex
              AND i.tabsubindex = b.tabsubindex
             WHERE (b.bagcount > 0 OR b.bankcount > 0)
-              AND (i.name LIKE '《%》招式要诀·%' OR i.name = '百战招式要诀通本·详解')
+              AND (
+                  i.name LIKE '《%》招式要诀·%'
+                  OR i.name = '百战招式要诀通本·详解'
+                  OR i.name = '换将之印'
+              )
             GROUP BY b.ownerkey, i.name
         `);
         if (!result.length) return {};

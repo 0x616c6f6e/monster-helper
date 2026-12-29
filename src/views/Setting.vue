@@ -9,7 +9,7 @@
                 </n-text>
                 <br />
                 <n-text>
-                    云同步只保存角色数据（在私有 GitHub 数据仓库）；其他设置仍保存在本机 localStorage，清空浏览器缓存或使用隐私模式时会丢失。
+                    云同步保存角色数据、背包统计和统计页表格设置（在私有 GitHub 数据仓库）；其他设置仍保存在本机 localStorage，清空浏览器缓存或使用隐私模式时会丢失。
                 </n-text>
             </n-alert>
             <n-flex>

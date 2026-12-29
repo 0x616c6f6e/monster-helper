@@ -1,12 +1,14 @@
 import { nextTick, reactive } from "vue";
 import type { Pinia } from "pinia";
 import { useRoleStore } from "@/store/role";
+import { useSettingStore } from "@/store/setting";
 
 /**
  * 无密码的云同步：用户名就是共享键。
  *
  * 数据保存在私有 GitHub 仓库 mizukico/monster-helper-data 的 sync.json：
- * { version: 1, users: { [username]: { updatedAt, data: { roles, accountOrder } } } }
+ * { version: 1, users: { [username]: { updatedAt, data: { roles, accountOrder, table } } } }
+ * table 是统计页的表格设置（当前方案 stat、方案列表 statProfiles、当前方案 key）。
  *
  * 站点内置一枚只授权该数据仓库 Contents 读写的细粒度令牌；访客/设备只需要
  * 输入用户名，不需要自己的 GitHub 账号、令牌或密码。知道用户名的人都能
@@ -23,6 +25,12 @@ const CLOUD_DATA_TOKEN = (import.meta.env.VITE_CLOUD_DATA_TOKEN as string | unde
 interface RoleSnapshot {
     roles: Role[];
     accountOrder: string[];
+    /** 统计页表格设置；旧云端记录可能没有，此时保持本机设置不变。 */
+    table?: {
+        stat: StatProfileSetting;
+        activeStatProfileKey: string;
+        statProfiles: StatProfile[];
+    };
 }
 interface CloudUserRecord {
     updatedAt: number;
@@ -47,6 +55,7 @@ export const cloudSyncState = reactive({
 });
 
 let roleStore: ReturnType<typeof useRoleStore> | null = null;
+let settingStore: ReturnType<typeof useSettingStore> | null = null;
 let applyingRemote = false;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -67,10 +76,21 @@ const hashString = (value: string) => {
 const recordStamp = (record: CloudUserRecord) =>
     `${record.updatedAt}:${hashString(JSON.stringify(record.data))}`;
 
-const currentState = (): RoleSnapshot => ({
-    roles: roleStore?.roles ?? [],
-    accountOrder: roleStore?.accountOrder ?? [],
-});
+const cloneJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const currentState = (): RoleSnapshot => {
+    const state: RoleSnapshot = {
+        roles: roleStore?.roles ?? [],
+        accountOrder: roleStore?.accountOrder ?? [],
+    };
+    if (settingStore) {
+        state.table = {
+            stat: cloneJson(settingStore.stat),
+            activeStatProfileKey: settingStore.activeStatProfileKey,
+            statProfiles: cloneJson(settingStore.statProfiles),
+        };
+    }
+    return state;
+};
 const currentSnapshot = () => JSON.stringify(currentState());
 const cloneSnapshot = (): RoleSnapshot => JSON.parse(currentSnapshot()) as RoleSnapshot;
 
@@ -149,6 +169,15 @@ const applyCloudRecord = async (record: CloudUserRecord) => {
     applyingRemote = true;
     roleStore.roles = snapshot.roles;
     roleStore.accountOrder = Array.isArray(snapshot.accountOrder) ? snapshot.accountOrder : [];
+    if (snapshot.table && settingStore) {
+        if (snapshot.table.stat) settingStore.stat = cloneJson(snapshot.table.stat);
+        if (Array.isArray(snapshot.table.statProfiles)) {
+            settingStore.statProfiles = cloneJson(snapshot.table.statProfiles);
+        }
+        if (typeof snapshot.table.activeStatProfileKey === "string") {
+            settingStore.activeStatProfileKey = snapshot.table.activeStatProfileKey;
+        }
+    }
     await nextTick();
     applyingRemote = false;
     lastRemoteStamp = recordStamp(record);
@@ -321,10 +350,14 @@ export const disconnectCloud = async () => {
 export const initCloudSync = (pinia: Pinia) => {
     if (cloudSyncState.initialized) return;
     roleStore = useRoleStore(pinia);
+    settingStore = useSettingStore(pinia);
     cloudSyncState.username = (localStorage.getItem(CLOUD_USER_KEY) || "").trim();
     cloudSyncState.initialized = true;
 
     roleStore.$subscribe(() => {
+        if (!applyingRemote) scheduleCloudPush();
+    });
+    settingStore.$subscribe(() => {
         if (!applyingRemote) scheduleCloudPush();
     });
 

@@ -319,6 +319,8 @@ const basicSelects = ref([
     { label: "性别", value: "gender", check: true },
     { label: "精神", value: "spirit", check: true },
     { label: "耐力", value: "endurance", check: true },
+    { label: "通本", value: "tongben", check: false },
+    { label: "换将", value: "exchangeSeal", check: false },
     { label: "可传功", value: "teach", check: true },
     { label: "进度", value: "cd", check: true },
     { label: "进度备注", value: "cdRemark", check: true },

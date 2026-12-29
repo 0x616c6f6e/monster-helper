@@ -29,6 +29,8 @@ interface Role {
     snapshotSource?: "fengying";
     /** 游戏角色 GUID（唯一身份标识；转服、改名、转账号后保持不变）。 */
     guid?: string;
+    /** 角色个人背包/仓库中的换将之印数量（不是已转换成账号余额的换将点）。 */
+    exchangeSealCount?: number;
 }
 
 interface RoleSkill {

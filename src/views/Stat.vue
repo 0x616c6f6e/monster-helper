@@ -107,7 +107,7 @@ import StatSetting from "@/components/stat/Setting.vue";
 import StatProfileManageDialog from "@/components/stat/StatProfileManageDialog.vue";
 import TeachList from "@/components/role/TeachList.vue";
 
-import { bossList, skillLevelLabel } from "@/assets/data/game";
+import { bossList, skillLevelLabel, TONGBEN_JIEXI_BOOK_ID } from "@/assets/data/game";
 import { useGameStore } from "@/store/game";
 import { useRoleStore } from "@/store/role";
 import { useSettingStore } from "@/store/setting";
@@ -669,6 +669,10 @@ const data = computed(() => {
             gender: role.gender,
             spirit,
             endurance,
+            tongben: (role.inventory || [])
+                .filter((book) => book.id === TONGBEN_JIEXI_BOOK_ID)
+                .reduce((total, book) => total + (book.count ?? 1), 0),
+            exchangeSeal: role.exchangeSealCount ?? 0,
             cd: role.cd || false,
             cdRemark: role.cdRemark || "",
             remark: role.remark || "",

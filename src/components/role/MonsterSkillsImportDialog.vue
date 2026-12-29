@@ -61,6 +61,9 @@
                             </div>
                             <div v-if="record.inventory !== undefined" class="u-record-meta">
                                 背包：{{ inventoryBookCount(record.inventory) }} 本招式要诀 / 通本
+                                <template v-if="record.exchangeSealCount !== undefined">
+                                    · 换将之印 {{ record.exchangeSealCount }} 个
+                                </template>
                             </div>
                         </div>
                     </div>
@@ -163,12 +166,18 @@ const attachBagBooks = (bagRows: Record<string, BagSkillBookRecord[]>) => {
     const bookByName = new Map(gameStore.books.map((book) => [book.itemName, book]));
     for (const record of records.value) {
         const inventory: SkillBook[] = [];
+        let exchangeSealCount = 0;
         for (const row of bagRows[record.guid] || []) {
+            if (row.name === "换将之印") {
+                exchangeSealCount += row.count;
+                continue;
+            }
             const book = bookByName.get(row.name);
             if (!book) continue;
             inventory.push({ id: book.skillId, level: book.level, count: row.count });
         }
         record.inventory = inventory;
+        record.exchangeSealCount = exchangeSealCount;
     }
 };
 
@@ -260,6 +269,7 @@ const onImport = () => {
             exist.server = record.server;
             exist.skills = skills;
             if (record.inventory !== undefined) exist.inventory = record.inventory;
+            if (record.exchangeSealCount !== undefined) exist.exchangeSealCount = record.exchangeSealCount;
             if (schoolId) {
                 const wasDefaultTreat = exist.canTreat === undefined || exist.canTreat === getDefaultCanTreat(exist.schoolId);
                 exist.schoolId = schoolId;
@@ -282,6 +292,7 @@ const onImport = () => {
                 canTreat: getDefaultCanTreat(schoolId),
                 skills,
                 inventory: record.inventory ?? [],
+                exchangeSealCount: record.exchangeSealCount ?? 0,
                 remark: "",
                 guid: record.guid,
                 snapshotTime: record.time * 1000,

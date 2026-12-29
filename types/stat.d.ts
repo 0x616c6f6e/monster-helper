@@ -20,7 +20,9 @@ type BasicKey =
     | "teach"
     | "cd"
     | "cdRemark"
-    | "remark";
+    | "remark"
+    | "tongben"
+    | "exchangeSeal";
 
 interface BasicRoleStatSetting extends BaseStatSetting {
     type: "basic";
@@ -48,7 +50,17 @@ interface BasicCdStatSetting extends BaseStatSetting {
 
 interface BasicStatSetting extends BaseStatSetting {
     type: "basic";
-    key: "account" | "server" | "school" | "gender" | "spirit" | "endurance" | "cdRemark" | "remark";
+    key:
+        | "account"
+        | "server"
+        | "school"
+        | "gender"
+        | "spirit"
+        | "endurance"
+        | "cdRemark"
+        | "remark"
+        | "tongben"
+        | "exchangeSeal";
     label: string;
 }
 
@@ -119,6 +131,8 @@ interface StatTableDataRow {
     gender: string;
     spirit: number;
     endurance: number;
+    tongben: number;
+    exchangeSeal: number;
     cd: boolean;
     cdRemark: string;
     remark: string;

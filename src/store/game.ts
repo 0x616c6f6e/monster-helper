@@ -2,7 +2,13 @@ import { effects as localMonsterEffects } from "@/assets/data/baizhan_effects";
 import { getMonsterBooks, getMonsterBosses, getMonsterEffects, getMonsterSkills, getWeeklyMonsterMap, MonsterBossRaw, MonsterSkillBook } from "@/services/game";
 import { distance } from "fastest-levenshtein";
 import { groupBy, keyBy } from "lodash";
-import { getBossExtraDrop, SkillLevelLabel, skillLevelLabel, TONGBEN_JIEXI_BOOK_ID } from "@/assets/data/game";
+import {
+    EXCHANGE_SEAL_BOOK_ID,
+    getBossExtraDrop,
+    SkillLevelLabel,
+    skillLevelLabel,
+    TONGBEN_JIEXI_BOOK_ID,
+} from "@/assets/data/game";
 import { getCurrentVersion } from "@/utils/update";
 import { getJx3boxPost } from "@/services/jx3box";
 
@@ -19,8 +25,21 @@ const tongbenJiexiBook: MonsterSkillBook = {
     isDirectUpgrade: 1,
     level: 0,
 };
-const withTongbenJiexiBook = (books: MonsterSkillBook[]) =>
-    books.some((book) => book.skillId === TONGBEN_JIEXI_BOOK_ID) ? books : [...books, tongbenJiexiBook];
+const exchangeSealBook: MonsterSkillBook = {
+    itemId: 0,
+    itemQuality: 4,
+    skillName: "换将之印",
+    skillId: EXCHANGE_SEAL_BOOK_ID,
+    iconId: 243,
+    itemName: "换将之印",
+    isDirectUpgrade: 1,
+    level: 0,
+};
+const specialBooks = [exchangeSealBook, tongbenJiexiBook];
+const withSpecialBooks = (books: MonsterSkillBook[]) => [
+    ...books.filter((book) => !specialBooks.some((special) => special.skillId === book.skillId)),
+    ...specialBooks,
+];
 
 const isRemoteCacheFresh = (lastFetchAt: number, hasData: boolean) => {
     return Boolean(lastFetchAt && hasData && lastFetchAt + remoteCacheDuration > Date.now());
@@ -185,7 +204,7 @@ export const useGameStore = defineStore("game", {
                 this.skills.every((skill) => "inSkillId" in skill) &&
                 this.lastUpdateVersion === (await getCurrentVersion())
             ) {
-                if (!this.books.some((book) => book.skillId === TONGBEN_JIEXI_BOOK_ID)) {
+                if (specialBooks.some((special) => !this.books.some((book) => book.skillId === special.skillId))) {
                     this.applyMonsterBooks(this.books);
                 }
                 return; // 如果技能已经加载过了，就不再加载
@@ -201,7 +220,7 @@ export const useGameStore = defineStore("game", {
             this.lastUpdateVersion = await getCurrentVersion();
         },
         applyMonsterBooks(books: MonsterSkillBook[]) {
-            this.books = withTongbenJiexiBook(books);
+            this.books = withSpecialBooks(books);
             this.bookMap = groupBy(this.books, "skillId");
             for (const key in this.bookMap) {
                 this.bookMap[key] = keyBy(this.bookMap[key], "level");

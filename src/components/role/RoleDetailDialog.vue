@@ -67,16 +67,10 @@
                         </n-button>
                     </p>
                     <book-list
-                        :books="role.inventory"
-                        v-if="role.inventory.length"
+                        :books="displayBooks"
                         class="m-role-inventory"
                         @use-book="onUseBook($event)"
                     ></book-list>
-
-                    <div v-else class="m-empty">
-                        暂未记录仓库，点击上方按钮更新仓库列表<br />
-                        仓库记录主要是为了精耐规划以及后面计划的技能书需求功能~
-                    </div>
                 </div>
                 <div class="m-right">
                     <n-text class="m-section-title">当前进度</n-text>
@@ -187,6 +181,7 @@ import { schoolIconLink } from "../../utils/game";
 import { cloneDeep } from "lodash";
 import { defaultRole } from "@/assets/data/role";
 import { MonsterSkillBook } from "@/services/game";
+import { EXCHANGE_SEAL_BOOK_ID, TONGBEN_JIEXI_BOOK_ID } from "@/assets/data/game";
 
 // 更新技能列表逻辑
 const skillParse = ref<InstanceType<typeof SkillParse> | null>(null);
@@ -246,6 +241,17 @@ const roleId = ref<string>("");
 const role = computed(() => {
     return useRoleStore().roles.find((item) => item.id === roleId.value)! || cloneDeep(defaultRole);
 });
+const displayBooks = computed<SkillBook[]>(() => {
+    const inventory = role.value.inventory || [];
+    const tongbenCount = inventory
+        .filter((book) => book.id === TONGBEN_JIEXI_BOOK_ID)
+        .reduce((total, book) => total + (book.count ?? 1), 0);
+    return [
+        { id: EXCHANGE_SEAL_BOOK_ID, level: 0, count: role.value.exchangeSealCount ?? 0 },
+        { id: TONGBEN_JIEXI_BOOK_ID, level: 0, count: tongbenCount },
+        ...inventory.filter((book) => book.id !== TONGBEN_JIEXI_BOOK_ID),
+    ];
+});
 const spiritEndurance = computed(() => {
     return useRoleStore().calcSpiritAndEndurance(role.value).value;
 });
@@ -268,6 +274,11 @@ const onPlanValue = () => {
 const onUseBook = (book: MonsterSkillBook) => {
     const { skillId, level } = book;
     const role = useRoleStore().getRoleById(roleId.value)!;
+    if (skillId === EXCHANGE_SEAL_BOOK_ID) {
+        const current = role.exchangeSealCount ?? 0;
+        if (current > 0) role.exchangeSealCount = current - 1;
+        return;
+    }
     const index = role.inventory.findIndex((b) => b.id === skillId && b.level === level);
     if (index === -1) return;
     const entry = role.inventory[index];
