@@ -120,6 +120,7 @@ const onConfirm = () => {
                 }
             }
         }
+        useRoleStore().clearCalcCaches();
     }
     if (parsed.value.settings && importItems.value.settings === "override") {
         useSettingStore().$patch(parsed.value.settings);

@@ -18,7 +18,8 @@ interface SpiritAndEnduranceCalcResult {
     spirit: number;
     endurance: number;
     teach: string[][];
-    threeSkillSpiritEndurance: number;
+    /** 仅「同重数招式收集」提供的精耐奖励（不含基础 1000）。 */
+    sameLevelCollectSpiritEndurance: number;
     bossSpiritEndurance: Record<
         string,
         {
@@ -42,6 +43,12 @@ export const useRoleStore = defineStore("role", {
         accountOrder: [] as string[],
     }),
     actions: {
+        /** 角色数据被整体替换（云同步 / 导入覆盖）后，丢弃按角色 id 缓存的计算结果。 */
+        clearCalcCaches() {
+            spiritAndEnduranceCache.clear();
+            skillLevelMapCache.clear();
+            roleBookMapCache.clear();
+        },
         resetCd() {
             const customColumns = useSettingStore().stat.columns.filter((item) => item.type === "custom" && item.refresh) as CustomStatSetting[];
             this.roles.forEach((role) => {
@@ -104,7 +111,7 @@ export const useRoleStore = defineStore("role", {
                 spirit: baseSpiritEndurance,
                 endurance: baseSpiritEndurance,
                 teach: Array.from({ length: MAX_SKILL_LEVEL + 1 }, () => []) as string[][],
-                threeSkillSpiritEndurance: 0,
+                sameLevelCollectSpiritEndurance: 0,
                 bossSpiritEndurance: {} as Record<
                     string,
                     {
@@ -126,16 +133,18 @@ export const useRoleStore = defineStore("role", {
             }
             // 收集是包含关系：有 N 重技能也视为已收集 1..N 重各一本，
             // 因此每个重数按「该重数及以上的技能数」判断 3/10/20 本档位。
+            let sameLevelCollectGain = 0;
             for (const [level, bonusByThreshold] of sameLevelCollectBonus.entries()) {
                 const count = skillLevelCount.slice(level).reduce((total, value) => total + value, 0);
                 for (const [index, threshold] of sameLevelCollectThresholds.entries()) {
                     if (count >= threshold) {
                         result.spirit += bonusByThreshold[index];
                         result.endurance += bonusByThreshold[index];
+                        sameLevelCollectGain += bonusByThreshold[index];
                     }
                 }
             }
-            result.threeSkillSpiritEndurance = result.spirit;
+            result.sameLevelCollectSpiritEndurance = sameLevelCollectGain;
             // 2. boss 全收集精耐
             const skillIdMap = this.getSkillLevelMap(role).value;
             for (const { name, coef } of bossList.value) {

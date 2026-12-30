@@ -11,6 +11,7 @@
                 v-model:value="selectedRoleIds"
                 class="m-role-select"
                 multiple
+                show-select-all
                 clearable
                 :max-tag-count="1"
                 :max-tag-placeholder="renderRoleSelectOverflowTag"
@@ -89,7 +90,7 @@
                 </n-flex>
             </n-popover>
             <n-input v-model:value="searchValue" placeholder="筛选BOSS、角色、技能"></n-input>
-            <n-text class="shrink-0">三本同等级技能收集提供精耐：{{ threeSkillSummary }}</n-text>
+            <n-text class="shrink-0">同重数收集提供精耐：{{ threeSkillSummary }}</n-text>
             <n-spin v-if="isLoadingWeeklyMap" size="small" />
         </n-flex>
         <div class="m-boss-list__wrapper">
@@ -238,7 +239,7 @@ const threeSkillSummary = computed(() => {
     if (selectedRoles.value.length === 0) return "未选择角色";
     if (selectedRoles.value.length === 1) {
         const role = selectedRoles.value[0];
-        return String(calcResultMap.value.get(role.id!)?.threeSkillSpiritEndurance || 0);
+        return String(calcResultMap.value.get(role.id!)?.sameLevelCollectSpiritEndurance || 0);
     }
     return `已选择 ${selectedRoles.value.length} 个角色`;
 });

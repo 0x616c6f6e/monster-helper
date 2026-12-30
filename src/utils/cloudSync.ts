@@ -191,6 +191,7 @@ const applyCloudRecord = async (record: CloudUserRecord) => {
     let migratedBackgrounds = false;
     applyingRemote = true;
     roleStore.roles = snapshot.roles;
+    roleStore.clearCalcCaches();
     roleStore.accountOrder = Array.isArray(snapshot.accountOrder) ? snapshot.accountOrder : [];
     if (snapshot.table && settingStore) {
         if (snapshot.table.stat) settingStore.stat = cloneJson(snapshot.table.stat);

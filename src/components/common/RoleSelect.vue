@@ -8,6 +8,12 @@
         :render-label="renderLabel"
         :render-tag="renderTag"
     >
+        <template v-if="showSelectAll" #action>
+            <n-flex justify="space-between" align="center">
+                <n-button text type="primary" size="small" @click="selectAll">全选</n-button>
+                <n-button text size="small" @click="clearSelection">清空</n-button>
+            </n-flex>
+        </template>
     </n-select>
 </template>
 
@@ -19,11 +25,19 @@ import { SelectOption } from "naive-ui";
 
 const props = defineProps<{
     roleFilter?: (role: Role) => boolean;
+    showSelectAll?: boolean;
 }>();
 
 const value = defineModel<string | string[]>("value", {
     required: true,
 });
+
+const selectAll = () => {
+    value.value = roleOptions.value.map((option) => option.value as string);
+};
+const clearSelection = () => {
+    value.value = Array.isArray(value.value) ? [] : "";
+};
 
 // 角色选项
 const roleOptions = computed(() => {
