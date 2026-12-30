@@ -22,7 +22,8 @@ type BasicKey =
     | "cdRemark"
     | "remark"
     | "tongben"
-    | "exchangeSeal";
+    | "exchangeSeal"
+    | `page${number}`;
 
 interface BasicRoleStatSetting extends BaseStatSetting {
     type: "basic";
@@ -60,7 +61,8 @@ interface BasicStatSetting extends BaseStatSetting {
         | "cdRemark"
         | "remark"
         | "tongben"
-        | "exchangeSeal";
+        | "exchangeSeal"
+        | `page${number}`;
     label: string;
 }
 
@@ -140,6 +142,7 @@ interface StatTableDataRow {
     [key: `skill-${number}`]: number;
     [key: `custom-${string}`]: any;
     [key: `skill-book-${number}`]: number[];
+    [key: `page${number}`]: number;
     roleSearchKey?: string;
     default: "-";
 }

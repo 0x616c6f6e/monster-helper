@@ -23,6 +23,8 @@ export interface MonsterSkillRecord {
     inventory?: SkillBook[];
     /** 从 bag_stat 读到的换将之印数量。 */
     exchangeSealCount?: number;
+    /** 从 bag_stat 读到的殊影残页数量（按重数 1-9；是否有效由魔盒物品库快照判断）。 */
+    shuyingPages?: Record<number, number>;
 }
 
 export const MONSTER_DB_PATH_SEGMENTS = [
@@ -215,6 +217,7 @@ export const parseBagStatisticsDatabase = async (buffer: ArrayBuffer): Promise<R
                   i.name LIKE '《%》招式要诀·%'
                   OR i.name = '百战招式要诀通本·详解'
                   OR i.name = '换将之印'
+                  OR i.name LIKE '殊影残页·%'
               )
             GROUP BY b.ownerkey, i.name
         `);

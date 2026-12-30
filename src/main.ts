@@ -13,6 +13,7 @@ import {
 } from "./store/setting";
 import { initCloudSync } from "./utils/cloudSync";
 import { initAutoImport } from "./utils/autoImport";
+import { ensureShuyingPages } from "./utils/shuyingPages";
 
 const app = createApp(App);
 
@@ -60,5 +61,6 @@ migrateLegacyStatBossFloorLimits(settingStore);
 
 initCloudSync(pinia);
 initAutoImport(pinia);
+void ensureShuyingPages();
 
 app.mount("#app");

@@ -3,6 +3,7 @@ import type { MonsterSkillBook } from "@/services/game";
 import type { BagSkillBookRecord, MonsterSkillRecord } from "@/utils/monsterSkillsDb";
 import { getSchoolIdByForceId } from "@/utils/game";
 import { getDefaultCanTreat } from "@/utils/role";
+import { parseShuyingPageLevelFromName } from "@/utils/shuyingPages";
 
 type LegacyRole = Role & { fengyingGuid?: string };
 
@@ -32,7 +33,7 @@ export const findExistingRole = (roles: Role[], record: MonsterSkillRecord) => {
     );
 };
 
-/** 把 bag_stat.v4.db 读到的招式要诀 / 通本 / 换将之印合并进百战记录。 */
+/** 把 bag_stat.v4.db 读到的招式要诀 / 通本 / 换将之印 / 殊影残页合并进百战记录。 */
 export const attachBagBooksToRecords = (
     records: MonsterSkillRecord[],
     bagRows: Record<string, BagSkillBookRecord[]>,
@@ -42,9 +43,15 @@ export const attachBagBooksToRecords = (
     for (const record of records) {
         const inventory: SkillBook[] = [];
         let exchangeSealCount = 0;
+        const shuyingPages: Record<number, number> = {};
         for (const row of bagRows[record.guid] || []) {
             if (row.name === "换将之印") {
                 exchangeSealCount += row.count;
+                continue;
+            }
+            if (row.name.startsWith("殊影残页·")) {
+                const level = parseShuyingPageLevelFromName(row.name);
+                if (level) shuyingPages[level] = (shuyingPages[level] || 0) + row.count;
                 continue;
             }
             const book = bookByName.get(row.name);
@@ -53,6 +60,7 @@ export const attachBagBooksToRecords = (
         }
         record.inventory = inventory;
         record.exchangeSealCount = exchangeSealCount;
+        record.shuyingPages = shuyingPages;
     }
 };
 
@@ -86,6 +94,7 @@ export const importMonsterRecords = (
             exist.skills = skills;
             if (record.inventory !== undefined) exist.inventory = record.inventory;
             if (record.exchangeSealCount !== undefined) exist.exchangeSealCount = record.exchangeSealCount;
+            if (record.shuyingPages !== undefined) exist.shuyingPages = record.shuyingPages;
             if (schoolId) {
                 const wasDefaultTreat = exist.canTreat === undefined || exist.canTreat === getDefaultCanTreat(exist.schoolId);
                 exist.schoolId = schoolId;
@@ -109,6 +118,7 @@ export const importMonsterRecords = (
                 skills,
                 inventory: record.inventory ?? [],
                 exchangeSealCount: record.exchangeSealCount ?? 0,
+                shuyingPages: record.shuyingPages ?? {},
                 remark: "",
                 guid: record.guid,
                 snapshotTime: record.time * 1000,

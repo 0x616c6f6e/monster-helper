@@ -309,46 +309,52 @@ import CustomColumnManageDialog from "./CustomColumnManageDialog.vue";
 import { nanoid } from "nanoid";
 import { useRoleStore } from "@/store/role";
 import { migrateCustomColumnValues, normalizeCustomColumn, softDeleteCustomColumn } from "@/utils/stat-custom";
+import { shuyingPagesState } from "@/utils/shuyingPages";
 
 // 基础信息选择项
-const basicSelects = ref([
-    { label: "账号", value: "account", check: false },
-    { label: "区服", value: "server", check: true },
-    { label: "角色", value: "role", check: true },
-    { label: "门派", value: "school", check: false },
-    { label: "性别", value: "gender", check: true },
-    { label: "精神", value: "spirit", check: true },
-    { label: "耐力", value: "endurance", check: true },
-    { label: "通本", value: "tongben", check: false },
-    { label: "换将", value: "exchangeSeal", check: false },
-    { label: "可传功", value: "teach", check: true },
-    { label: "进度", value: "cd", check: true },
-    { label: "进度备注", value: "cdRemark", check: true },
-    { label: "备注", value: "remark", check: true },
-]);
+const staticBasicSelects = [
+    { label: "账号", value: "account" },
+    { label: "区服", value: "server" },
+    { label: "角色", value: "role" },
+    { label: "门派", value: "school" },
+    { label: "性别", value: "gender" },
+    { label: "精神", value: "spirit" },
+    { label: "耐力", value: "endurance" },
+    { label: "通本", value: "tongben" },
+    { label: "换将", value: "exchangeSeal" },
+    { label: "可传功", value: "teach" },
+    { label: "进度", value: "cd" },
+    { label: "进度备注", value: "cdRemark" },
+    { label: "备注", value: "remark" },
+];
+// 殊影残页列随魔盒物品库动态增删：当前有效的残页按重数从高到低，标签 残页9 / 残页8 …
+const basicSelects = computed(() => {
+    const columns = useSettingStore().stat.columns;
+    return [
+        ...staticBasicSelects,
+        ...shuyingPagesState.activePages.map((page) => ({
+            label: `残页${page.level}`,
+            value: `page${page.level}`,
+        })),
+    ].map((item) => ({
+        ...item,
+        check: columns.some((column) => column.type === "basic" && column.key === item.value),
+    }));
+});
 // 技能等级选择
 const skillLevelSelects = ref<number[]>([]);
 
 // 生效列
 onMounted(() => {
-    // 根据columns同步选项
-    basicSelects.value = basicSelects.value.map((item) => {
-        return {
-            ...item,
-            check: useSettingStore().stat.columns.some(
-                (column) => column.type === "basic" && column.key === item.value
-            ),
-        };
-    });
     skillLevelSelects.value = useSettingStore()
         .stat.columns.filter((column) => column.type === "skill")
         .map((column) => column.skillId);
 });
 // 监听选项变化
 const onBasicSelectToggle = (item: { label: string; value: string; check: boolean }) => {
-    item.check = !item.check;
+    const nextChecked = !item.check;
     // 更新设置
-    if (!item.check) {
+    if (!nextChecked) {
         // 如果取消选中，移除对应列
         useSettingStore().stat.columns = useSettingStore().stat.columns.filter(
             (column) => !(column.type === "basic" && column.key === item.value)
@@ -433,12 +439,6 @@ watch(
 const removeColumn = (column: StatSetting) => {
     if (column.type === "basic") {
         // 基础列，取消选中，从列表中移除
-        basicSelects.value = basicSelects.value.map((item) => {
-            if (item.value === column.key) {
-                return { ...item, check: false };
-            }
-            return item;
-        });
         useSettingStore().stat.columns = useSettingStore().stat.columns.filter(
             (c) => !(c.type === "basic" && c.key === column.key)
         );

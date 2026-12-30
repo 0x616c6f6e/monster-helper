@@ -25,6 +25,7 @@ import { MonsterSkillBook } from "@/services/game";
 import { useGameStore } from "@/store/game";
 import { iconLink } from "@/utils/game";
 import { EXCHANGE_SEAL_BOOK_ID, TONGBEN_JIEXI_BOOK_ID } from "@/assets/data/game";
+import { isShuyingPageBookId, shuyingPagesState } from "@/utils/shuyingPages";
 import { groupBy, sumBy } from "lodash";
 
 const props = defineProps<{
@@ -35,20 +36,44 @@ const renderBookItem = computed(() => {
     const bookGroup = groupBy(props.books, (b) => `${b.id}-${b.level}`);
     for (const key in bookGroup) {
         const book = bookGroup[key][0];
-        const skillBook = useGameStore().bookMap?.[book.id]?.[book.level];
+        let skillBook = useGameStore().bookMap?.[book.id]?.[book.level];
+        // 殊影残页的显示信息（名称/图标/品质）动态来自魔盒物品库，不写死在技能书表里。
+        if (!skillBook && isShuyingPageBookId(book.id)) {
+            const page = shuyingPagesState.activePages.find((item) => item.level === book.level);
+            if (page) {
+                skillBook = {
+                    itemId: 0,
+                    itemQuality: page.quality as 3 | 4,
+                    skillName: page.name,
+                    skillId: book.id,
+                    iconId: page.iconId,
+                    itemName: page.name,
+                    isDirectUpgrade: 1,
+                    level: page.level,
+                };
+            }
+        }
         if (!skillBook) continue;
         result.push({
             ...skillBook,
             count: sumBy(bookGroup[key], (item) => item.count ?? 1),
         });
     }
-    // 换将之印、通本固定在最前；招式要诀按重数从高到低排列。
+    // 换将之印、通本 → 殊影残页（高重到低重）→ 招式要诀（高重到低重，同重数蓝书在前）。
     const specialRank = (skillId: number) =>
-        skillId === EXCHANGE_SEAL_BOOK_ID ? 0 : skillId === TONGBEN_JIEXI_BOOK_ID ? 1 : 2;
+        skillId === EXCHANGE_SEAL_BOOK_ID
+            ? 0
+            : skillId === TONGBEN_JIEXI_BOOK_ID
+              ? 1
+              : isShuyingPageBookId(skillId)
+                ? 2
+                : 3;
     return result.sort((a, b) => {
-        const rankDiff = specialRank(a.skillId) - specialRank(b.skillId);
-        if (rankDiff !== 0) return rankDiff;
-        if (specialRank(a.skillId) !== 2) return 0;
+        const rankA = specialRank(a.skillId);
+        const rankB = specialRank(b.skillId);
+        if (rankA !== rankB) return rankA - rankB;
+        if (rankA === 2) return b.level - a.level;
+        if (rankA !== 3) return 0;
         // 重数高的在上；同重数时蓝书（品质 3）排在紫书（品质 4）前面。
         return b.level - a.level || a.itemQuality - b.itemQuality;
     });

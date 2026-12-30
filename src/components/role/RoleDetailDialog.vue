@@ -182,6 +182,7 @@ import { cloneDeep } from "lodash";
 import { defaultRole } from "@/assets/data/role";
 import { MonsterSkillBook } from "@/services/game";
 import { EXCHANGE_SEAL_BOOK_ID, TONGBEN_JIEXI_BOOK_ID } from "@/assets/data/game";
+import { getShuyingPageBookId, isShuyingPageBookId, shuyingPagesState } from "@/utils/shuyingPages";
 
 // 更新技能列表逻辑
 const skillParse = ref<InstanceType<typeof SkillParse> | null>(null);
@@ -246,10 +247,19 @@ const displayBooks = computed<SkillBook[]>(() => {
     const tongbenCount = inventory
         .filter((book) => book.id === TONGBEN_JIEXI_BOOK_ID)
         .reduce((total, book) => total + (book.count ?? 1), 0);
+    // 殊影残页：只显示魔盒当前有效、且背包里数量大于 0 的残页；按重数从高到低排在通本后面。
+    const shuyingPages = shuyingPagesState.activePages
+        .map((page) => ({
+            id: getShuyingPageBookId(page.level),
+            level: page.level,
+            count: role.value.shuyingPages?.[page.level] ?? 0,
+        }))
+        .filter((page) => page.count > 0);
     return [
         { id: EXCHANGE_SEAL_BOOK_ID, level: 0, count: role.value.exchangeSealCount ?? 0 },
         { id: TONGBEN_JIEXI_BOOK_ID, level: 0, count: tongbenCount },
-        ...inventory.filter((book) => book.id !== TONGBEN_JIEXI_BOOK_ID),
+        ...shuyingPages,
+        ...inventory.filter((book) => book.id !== TONGBEN_JIEXI_BOOK_ID && !isShuyingPageBookId(book.id)),
     ];
 });
 const spiritEndurance = computed(() => {
@@ -277,6 +287,12 @@ const onUseBook = (book: MonsterSkillBook) => {
     if (skillId === EXCHANGE_SEAL_BOOK_ID) {
         const current = role.exchangeSealCount ?? 0;
         if (current > 0) role.exchangeSealCount = current - 1;
+        return;
+    }
+    if (isShuyingPageBookId(skillId)) {
+        const pages = role.shuyingPages || {};
+        const current = pages[level] ?? 0;
+        if (current > 0) role.shuyingPages = { ...pages, [level]: current - 1 };
         return;
     }
     const index = role.inventory.findIndex((b) => b.id === skillId && b.level === level);

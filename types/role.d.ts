@@ -31,6 +31,8 @@ interface Role {
     guid?: string;
     /** 角色个人背包/仓库中的换将之印数量（不是已转换成账号余额的换将点）。 */
     exchangeSealCount?: number;
+    /** 角色个人背包/仓库中的殊影残页数量（按重数 1-9 记录，显示/统计时只取魔盒当前有效的残页）。 */
+    shuyingPages?: Record<number, number>;
 }
 
 interface RoleSkill {
