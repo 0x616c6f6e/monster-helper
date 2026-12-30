@@ -19,6 +19,9 @@ const WEEK_SECONDS = 7 * 24 * 3600;
 const CHINA_OFFSET_SECONDS = 8 * 3600;
 // 周一 7 点刷新；零点前后仍属于上一周。
 const WEEK_START_SHIFT_SECONDS = 7 * 3600;
+/** 每周初始剩余次数：12 次随机前进、6 次定向转移。 */
+export const FULL_MONSTER_RANDOM = 12;
+export const FULL_MONSTER_DIRECTED = 6;
 
 /** 当前百战周开始时间（周一 7:00，中国时间）对应的 Unix 秒。 */
 export const getMonsterWeekStart = (nowSeconds: number): number => {
@@ -58,10 +61,69 @@ export const getMonsterProgressCdValue = (
 };
 
 export const formatMonsterProgressText = (progress: Pick<MonsterProgress, "random" | "directed">) =>
-    `随机 ${progress.random} · 定向 ${progress.directed}`;
+    `定向 ${progress.directed} · 随机 ${progress.random}`;
 
 export const getMonsterProgressStatusText = (progress: Pick<MonsterProgress, "random" | "directed">) =>
     isMonsterProgressFinished(progress) ? "已完成" : "未打完";
+
+/**
+ * 只有部分消耗（既不是满次数 12+6，也不是 0+0）才自动写进度备注。
+ * 返回 null 表示不应保留自动备注。
+ */
+export const getMonsterProgressAutoRemark = (
+    progress: Pick<MonsterProgress, "random" | "directed">
+): string | null => {
+    const full =
+        progress.random === FULL_MONSTER_RANDOM && progress.directed === FULL_MONSTER_DIRECTED;
+    const empty = progress.random === 0 && progress.directed === 0;
+    if (full || empty) return null;
+    return `${progress.directed}定${progress.random}随`;
+};
+
+/** 去掉茗伊自动写的进度备注；不会动用户手写的备注。 */
+export const clearMonsterProgressAutoRemark = (role: Role) => {
+    if (role.cdRemarkAuto !== undefined && role.cdRemark === role.cdRemarkAuto) role.cdRemark = "";
+    delete role.cdRemarkAuto;
+};
+
+/**
+ * 把本周茗伊快照写进角色：更新进度勾选和「x定y随」备注。
+ * 自动备注只在原备注为空或仍是上次自动写入内容时更新；用户手写的备注不会被覆盖。
+ */
+export const applyMonsterProgressToRole = (role: Role, progress: MonsterProgress) => {
+    role.monsterProgress = { ...progress };
+    const cdValue = getMonsterProgressCdValue(role.monsterProgress);
+    if (cdValue !== null) role.cd = cdValue;
+
+    const autoRemark = getMonsterProgressAutoRemark(progress);
+    if (autoRemark === null) {
+        clearMonsterProgressAutoRemark(role);
+        return;
+    }
+    if (!role.cdRemark || role.cdRemark === role.cdRemarkAuto) {
+        role.cdRemark = autoRemark;
+        role.cdRemarkAuto = autoRemark;
+    }
+};
+
+/**
+ * 兼容上一版只自动改进度、还没有自动备注的角色：刷新页面后，
+ * 已保存的本周部分次数也要补上「x定y随」。已有手写/自动备注的不动。
+ */
+export const fillLegacyMonsterProgressAutoRemarks = (roles: Role[]): boolean => {
+    let changed = false;
+    for (const role of roles) {
+        if (role.cdRemark || role.cdRemarkAuto !== undefined) continue;
+        const progress = role.monsterProgress;
+        if (!progress || !isMonsterProgressCurrent(progress)) continue;
+        const autoRemark = getMonsterProgressAutoRemark(progress);
+        if (!autoRemark) continue;
+        role.cdRemark = autoRemark;
+        role.cdRemarkAuto = autoRemark;
+        changed = true;
+    }
+    return changed;
+};
 
 /** 解析一个茗伊 userdata.db；没有 tAlertTodayVal 或 monster 字段时返回 null。 */
 export const parseMingyiProgressDatabase = async (buffer: ArrayBuffer): Promise<MonsterProgress | null> => {

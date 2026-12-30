@@ -68,6 +68,7 @@ export const useRoleStore = defineStore("role", {
             this.roles.forEach((role) => {
                 role.cd = false; // 重置百战CD
                 role.cdRemark = ""; // 重置百战CD备注
+                delete role.cdRemarkAuto;
                 delete role.monsterProgress; // 清掉上周的茗伊次数快照
                 role.teachCount = 20; // 重置传功计数
                 role.taughtCount = 0; // 重置被传功计数

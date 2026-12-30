@@ -5,7 +5,11 @@ import { useRoleStore } from "@/store/role";
 import { useGameStore } from "@/store/game";
 import { cloudSyncState, pullFromCloud } from "@/utils/cloudSync";
 import { attachBagBooksToRecords, importMonsterRecords } from "@/utils/monsterImport";
-import { attachMingyiProgressToRecords, readMingyiProgressSignatureFromDirectory } from "@/utils/mingyiProgress";
+import {
+    attachMingyiProgressToRecords,
+    fillLegacyMonsterProgressAutoRemarks,
+    readMingyiProgressSignatureFromDirectory,
+} from "@/utils/mingyiProgress";
 import {
     parseBagStatisticsDatabase,
     parseMonsterSkillsDatabase,
@@ -383,6 +387,7 @@ export const initAutoImport = (pinia: Pinia) => {
     if (autoImportState.initialized) return;
     roleStore = useRoleStore(pinia);
     gameStore = useGameStore(pinia);
+    fillLegacyMonsterProgressAutoRemarks(roleStore.roles);
     autoImportState.enabled = localStorage.getItem(ENABLED_KEY) === "1";
     autoImportState.initialized = true;
     if (typeof window === "undefined") return;

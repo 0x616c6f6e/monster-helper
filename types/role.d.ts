@@ -24,6 +24,8 @@ interface Role {
     // 本周进度
     cd?: boolean;
     cdRemark?: string;
+    /** 上一次由茗伊剩余次数自动写入的进度备注，用于区分手写备注。 */
+    cdRemarkAuto?: string;
     // 传功计数
     teachCount?: number;
     taughtCount?: number;
