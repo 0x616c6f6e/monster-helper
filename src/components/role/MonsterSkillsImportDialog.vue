@@ -73,8 +73,13 @@
             <template v-if="records.length">
                 <n-text>读取到 {{ records.length }} 个角色，选择要导入的角色：</n-text>
                 <div class="u-record-list">
-                    <div v-for="record in records" :key="record.guid" class="u-record-row">
-                        <n-checkbox v-model:checked="selected[record.guid]" />
+                    <div
+                        v-for="record in records"
+                        :key="record.guid"
+                        class="u-record-row"
+                        :class="{ 'is-blocked': isBlocked(record) }"
+                    >
+                        <n-checkbox v-model:checked="selected[record.guid]" :disabled="isBlocked(record)" />
                         <div class="u-record-main">
                             <div class="u-record-name">{{ record.name || "(未命名)" }}</div>
                             <div class="u-record-meta">
@@ -84,7 +89,8 @@
                             </div>
                             <div class="u-record-meta">
                                 数据时间：{{ formatMonsterSnapshotTime(record.time) }}
-                                <n-tag v-if="existingRole(record)" size="small" type="warning" round>已有角色：覆盖更新统计</n-tag>
+                                <n-tag v-if="isBlocked(record)" size="small" type="error" round>已屏蔽统计</n-tag>
+                                <n-tag v-else-if="existingRole(record)" size="small" type="warning" round>已有角色：覆盖更新统计</n-tag>
                                 <n-tag v-else size="small" type="success" round>新角色</n-tag>
                             </div>
                             <div v-if="record.inventory !== undefined" class="u-record-meta">
@@ -94,8 +100,18 @@
                                 </template>
                             </div>
                         </div>
+                        <n-checkbox
+                            class="u-block-check"
+                            :checked="isBlocked(record)"
+                            @update:checked="toggleBlocked(record, $event)"
+                        >
+                            屏蔽统计
+                        </n-checkbox>
                     </div>
                 </div>
+                <n-text depth="3">
+                    勾选「屏蔽统计」会记住该角色 GUID：之后的手动导入和自动读取都会跳过它；已经导入的现有角色不变。
+                </n-text>
                 <n-text depth="3">
                     账号名从 userdata\<账号>\<区服>\<服务器>\<角色名>\ 自动反查；匹配不到时先按区服归组，
                     可在角色页拖动角色到对应账号。
@@ -157,7 +173,20 @@ const fileInput = ref<HTMLInputElement | null>(null);
 
 const supportsDirectoryPicker = typeof (window as any).showDirectoryPicker === "function";
 
-const selectedRecords = computed(() => records.value.filter((record) => selected.value[record.guid]));
+const isBlocked = (record: MonsterSkillRecord) => roleStore.isGuidBlocked(record.guid);
+const selectedRecords = computed(() =>
+    records.value.filter((record) => selected.value[record.guid] && !isBlocked(record))
+);
+
+const toggleBlocked = (record: MonsterSkillRecord, checked: boolean) => {
+    if (checked) {
+        roleStore.blockGuid(record.guid);
+        selected.value[record.guid] = false;
+    } else {
+        roleStore.unblockGuid(record.guid);
+        selected.value[record.guid] = true;
+    }
+};
 
 const existingRole = (record: MonsterSkillRecord) => findExistingRole(roleStore.roles, record);
 
@@ -182,7 +211,9 @@ const loadFile = async (file: File, source: string) => {
             throw new Error("monster_skills.db 里没有角色记录");
         }
         records.value = parsed.sort((a, b) => b.time - a.time);
-        selected.value = Object.fromEntries(parsed.map((record) => [record.guid, true]));
+        selected.value = Object.fromEntries(
+            parsed.map((record) => [record.guid, !roleStore.isGuidBlocked(record.guid)])
+        );
         loadedFrom.value = source;
     } catch (e: any) {
         records.value = [];
@@ -291,6 +322,13 @@ defineExpose({ open });
 .u-record-main {
     flex: 1;
     min-width: 0;
+}
+.u-record-row.is-blocked {
+    opacity: 0.55;
+}
+.u-block-check {
+    flex: none;
+    white-space: nowrap;
 }
 .u-record-name {
     font-weight: 600;

@@ -29,6 +29,8 @@ const CLOUD_DATA_TOKEN = (import.meta.env.VITE_CLOUD_DATA_TOKEN as string | unde
 interface RoleSnapshot {
     roles: Role[];
     accountOrder: string[];
+    /** 已屏蔽统计的 GUID（后续导入跳过）。旧云端记录可能没有此字段。 */
+    blockedGuids?: string[];
     /** 统计页表格设置；旧云端记录可能没有，此时保持本机设置不变。 */
     table?: {
         stat: StatProfileSetting;
@@ -103,6 +105,7 @@ const currentState = (): RoleSnapshot => {
     const state: RoleSnapshot = {
         roles: roleStore?.roles ?? [],
         accountOrder: roleStore?.accountOrder ?? [],
+        blockedGuids: roleStore?.blockedGuids ?? [],
     };
     if (settingStore) {
         state.table = {
@@ -193,6 +196,7 @@ const applyCloudRecord = async (record: CloudUserRecord) => {
     roleStore.roles = snapshot.roles;
     roleStore.clearCalcCaches();
     roleStore.accountOrder = Array.isArray(snapshot.accountOrder) ? snapshot.accountOrder : [];
+    roleStore.blockedGuids = Array.isArray(snapshot.blockedGuids) ? [...snapshot.blockedGuids] : [];
     if (snapshot.table && settingStore) {
         if (snapshot.table.stat) settingStore.stat = cloneJson(snapshot.table.stat);
         if (Array.isArray(snapshot.table.statProfiles)) {

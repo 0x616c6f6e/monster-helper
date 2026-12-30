@@ -58,12 +58,18 @@ export const attachBagBooksToRecords = (
 
 /** 按 GUID（无 GUID 的旧数据首次按四项信息）匹配已有角色并覆盖统计，否则新建角色。 */
 export const importMonsterRecords = (
-    roleStore: { roles: Role[] },
+    roleStore: { roles: Role[]; blockedGuids?: string[] },
     records: MonsterSkillRecord[]
-): { added: number; updated: number } => {
+): { added: number; updated: number; skipped: number } => {
     let added = 0;
     let updated = 0;
+    let skipped = 0;
+    const blocked = new Set(roleStore.blockedGuids || []);
     for (const record of records) {
+        if (record.guid && blocked.has(record.guid)) {
+            skipped++;
+            continue;
+        }
         const skills = Object.entries(record.levels)
             .map(([id, level]) => ({ id: Number(id), level }))
             .filter((item) => Number.isFinite(item.id) && item.level > 0)
@@ -111,5 +117,5 @@ export const importMonsterRecords = (
             added++;
         }
     }
-    return { added, updated };
+    return { added, updated, skipped };
 };

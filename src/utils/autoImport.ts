@@ -196,12 +196,23 @@ const runAutoImport = async (signature: string) => {
         lastSignature = signature;
         localStorage.setItem(SIGNATURE_KEY, signature);
         autoImportState.lastImportedAt = Date.now();
-        autoImportState.lastResult = `更新 ${result.updated} 个角色${result.added ? `，新增 ${result.added} 个` : ""}`;
+        const changedCount = result.updated + result.added;
+        autoImportState.lastResult = changedCount
+            ? `更新 ${result.updated} 个角色${result.added ? `，新增 ${result.added} 个` : ""}${
+                  result.skipped ? `，屏蔽跳过 ${result.skipped} 个` : ""
+              }`
+            : `已屏蔽统计，跳过 ${result.skipped} 个角色`;
         autoImportState.error = bagWarning ? `背包统计读取失败：${bagWarning}` : "";
         lastErrorSignature = "";
-        notify(
-            `检测到游戏数据变化，已自动读取并更新 ${result.updated} 个角色${result.added ? `，新增 ${result.added} 个` : ""}`
-        );
+        if (changedCount) {
+            notify(
+                `检测到游戏数据变化，已自动读取并更新 ${result.updated} 个角色${result.added ? `，新增 ${result.added} 个` : ""}${
+                    result.skipped ? `，已屏蔽跳过 ${result.skipped} 个` : ""
+                }`
+            );
+        } else if (result.skipped) {
+            notify(`检测到已屏蔽统计的角色数据变化，已按记忆跳过 ${result.skipped} 个角色`);
+        }
     } catch (error) {
         const text = messageOf(error);
         autoImportState.error = `自动读取失败：${text}`;

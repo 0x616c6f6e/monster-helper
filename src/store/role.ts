@@ -41,8 +41,22 @@ export const useRoleStore = defineStore("role", {
     state: () => ({
         roles: [] as Role[],
         accountOrder: [] as string[],
+        /** 已手动「屏蔽统计」的角色 GUID：后续手动/自动导入跳过。 */
+        blockedGuids: [] as string[],
     }),
     actions: {
+        isGuidBlocked(guid: string | undefined) {
+            return Boolean(guid && (this.blockedGuids || []).includes(guid));
+        },
+        blockGuid(guid: string | undefined) {
+            if (!guid) return;
+            if (!this.blockedGuids) this.blockedGuids = [];
+            if (!this.blockedGuids.includes(guid)) this.blockedGuids.push(guid);
+        },
+        unblockGuid(guid: string | undefined) {
+            if (!guid) return;
+            this.blockedGuids = (this.blockedGuids || []).filter((item) => item !== guid);
+        },
         /** 角色数据被整体替换（云同步 / 导入覆盖）后，丢弃按角色 id 缓存的计算结果。 */
         clearCalcCaches() {
             spiritAndEnduranceCache.clear();
