@@ -5,6 +5,7 @@ import { useRoleStore } from "@/store/role";
 import { useGameStore } from "@/store/game";
 import { cloudSyncState, pullFromCloud } from "@/utils/cloudSync";
 import { attachBagBooksToRecords, importMonsterRecords } from "@/utils/monsterImport";
+import { attachMingyiProgressToRecords, readMingyiProgressSignatureFromDirectory } from "@/utils/mingyiProgress";
 import {
     parseBagStatisticsDatabase,
     parseMonsterSkillsDatabase,
@@ -119,7 +120,13 @@ const readSignature = async (handle: any) => {
     } catch {
         // bag_stat 缺失或暂时不可读时，仍然可以读技能库；之后它出现会再次触发变化。
     }
-    return `${handle.name || ""}|${skillsFile.size}:${skillsFile.lastModified}|${bagPart}`;
+    let progressPart = "mingyi-missing";
+    try {
+        progressPart = await readMingyiProgressSignatureFromDirectory(handle);
+    } catch {
+        // 茗伊数据缺失或暂时不可读时仍可读技能/背包；之后它出现会再次触发变化。
+    }
+    return `${handle.name || ""}|${skillsFile.size}:${skillsFile.lastModified}|${bagPart}|${progressPart}`;
 };
 
 const stopPolling = () => {
@@ -192,6 +199,16 @@ const runAutoImport = async (signature: string) => {
             bagWarning = messageOf(error);
         }
 
+        let progressWarning = "";
+        try {
+            const progressResult = await attachMingyiProgressToRecords(records, directoryHandle);
+            if (progressResult.failed > 0) {
+                progressWarning = `${progressResult.failed} 个角色的茗伊百战次数读取失败`;
+            }
+        } catch (error) {
+            progressWarning = messageOf(error);
+        }
+
         const result = importMonsterRecords(roleStore, records);
         lastSignature = signature;
         localStorage.setItem(SIGNATURE_KEY, signature);
@@ -202,7 +219,11 @@ const runAutoImport = async (signature: string) => {
                   result.skipped ? `，屏蔽跳过 ${result.skipped} 个` : ""
               }`
             : `已屏蔽统计，跳过 ${result.skipped} 个角色`;
-        autoImportState.error = bagWarning ? `背包统计读取失败：${bagWarning}` : "";
+        const warnings = [
+            bagWarning ? `背包统计读取失败：${bagWarning}` : "",
+            progressWarning ? `百战次数读取失败：${progressWarning}` : "",
+        ].filter(Boolean);
+        autoImportState.error = warnings.join("；");
         lastErrorSignature = "";
         if (changedCount) {
             notify(

@@ -25,6 +25,8 @@ export interface MonsterSkillRecord {
     exchangeSealCount?: number;
     /** 从 bag_stat 读到的殊影残页数量（按重数 1-9；是否有效由魔盒物品库快照判断）。 */
     shuyingPages?: Record<number, number>;
+    /** 从茗伊 userdata.db 读到的本周百战剩余次数；null 表示已检查但本周没有可用快照。 */
+    monsterProgress?: MonsterProgress | null;
 }
 
 export const MONSTER_DB_PATH_SEGMENTS = [
@@ -67,7 +69,7 @@ type SqlJsStatic = {
 
 let sqlJsPromise: Promise<SqlJsStatic> | null = null;
 
-const loadSqlJs = () => {
+export const loadSqlJs = () => {
     if (sqlJsPromise) return sqlJsPromise;
     sqlJsPromise = new Promise<SqlJsStatic>((resolve, reject) => {
         const begin = (init: (options: { locateFile: (file: string) => string }) => Promise<SqlJsStatic>) => {
@@ -143,7 +145,7 @@ class LuaPackReader {
     }
 }
 
-const decodeBinaryLuaTable = (bytes: Uint8Array): Record<string, any> => {
+export const decodeBinaryLuaTable = (bytes: Uint8Array): Record<string, any> => {
     if (!bytes.byteLength) throw new Error("monster_skills.db 里的角色数据为空");
     const reader = new LuaPackReader(bytes);
     const result = reader.read();

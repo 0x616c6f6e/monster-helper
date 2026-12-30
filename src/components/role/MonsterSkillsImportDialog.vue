@@ -15,7 +15,7 @@
                     <n-text code>Game\JX3\bin\zhcn_hd\interface\lm#data\!all-users@zhcn_hd\userdata\monster_skills.db</n-text>
                     以及
                     <n-text code>Game\JX3\bin\zhcn_hd\interface\my#data\!all-users@zhcn_hd\userdata\role_statistics\bag_stat.v4.db</n-text>
-                    ，自动统计角色、技能等级、精耐，以及背包中的百战招式要诀和「百战招式要诀通本·详解」数量。
+                    ，自动统计角色、技能等级、精耐、背包中的百战招式要诀和「百战招式要诀通本·详解」数量，并读取茗伊角色统计里每个角色的百战剩余次数，自动填写本周进度。
                 </n-text>
             </n-alert>
 
@@ -68,6 +68,7 @@
 
             <n-alert v-if="error" type="error" :title="error" />
             <n-alert v-if="bagError" type="warning" :title="`背包统计读取失败：${bagError}`" />
+            <n-alert v-if="progressError" type="warning" :title="progressError" />
             <n-text v-if="loadedFrom" depth="3">已读取：{{ loadedFrom }}</n-text>
 
             <template v-if="records.length">
@@ -99,6 +100,14 @@
                                     · 换将之印 {{ record.exchangeSealCount }} 个
                                 </template>
                             </div>
+                            <div v-if="record.monsterProgress" class="u-record-meta u-progress-meta">
+                                百战剩余次数：{{ formatMonsterProgressText(record.monsterProgress) }}
+                                （{{ getMonsterProgressStatusText(record.monsterProgress) }} · 茗伊快照
+                                {{ formatMonsterSnapshotTime(record.monsterProgress.time) }}）
+                            </div>
+                            <div v-else-if="record.monsterProgress === null" class="u-record-meta">
+                                未读到本周的茗伊百战次数快照
+                            </div>
                         </div>
                         <n-checkbox
                             class="u-block-check"
@@ -118,6 +127,10 @@
                 </n-text>
                 <n-text depth="3">
                     角色身份按游戏 GUID 识别：同 GUID 覆盖更新（改名、转服、转账号后仍认同一角色），不同 GUID 新建角色。
+                </n-text>
+                <n-text depth="3">
+                    百战剩余次数来自茗伊角色统计的每个角色 userdata.db；当前周读到 0+0
+                    会自动把进度标记为已完成，否则标为未打完。茗伊目前只在当日首次加载时保存这份快照；登录后如果又打了百战，要等下次登录刷新文件才会自动更新进度。
                 </n-text>
                 <n-text depth="3">
                     精耐不手填：导入只写技能等级，角色页会按新赛季 13 重系数自动算出精神/耐力。
@@ -152,6 +165,11 @@ import {
 import { getSchoolNameByForceId } from "@/utils/game";
 import { attachBagBooksToRecords, findExistingRole, importMonsterRecords } from "@/utils/monsterImport";
 import {
+    attachMingyiProgressToRecords,
+    formatMonsterProgressText,
+    getMonsterProgressStatusText,
+} from "@/utils/mingyiProgress";
+import {
     autoImportState,
     rememberAutoImportDirectory,
     resumeAutoImport,
@@ -166,6 +184,7 @@ const visible = ref(false);
 const loading = ref(false);
 const error = ref("");
 const bagError = ref("");
+const progressError = ref("");
 const loadedFrom = ref("");
 const records = ref<MonsterSkillRecord[]>([]);
 const selected = ref<Record<string, boolean>>({});
@@ -193,6 +212,7 @@ const existingRole = (record: MonsterSkillRecord) => findExistingRole(roleStore.
 const reset = () => {
     error.value = "";
     bagError.value = "";
+    progressError.value = "";
     loadedFrom.value = "";
     records.value = [];
     selected.value = {};
@@ -254,6 +274,17 @@ const onPickDirectory = async () => {
                 attachBagBooksToRecords(records.value, bagRows, gameStore.books);
             } catch (e: any) {
                 bagError.value = e?.message || String(e);
+            } finally {
+                loading.value = false;
+            }
+            loading.value = true;
+            try {
+                const progressResult = await attachMingyiProgressToRecords(records.value, root);
+                if (progressResult.failed > 0) {
+                    progressError.value = `百战次数读取失败：${progressResult.failed} 个角色的茗伊数据无法解析`;
+                }
+            } catch (e: any) {
+                progressError.value = `百战次数读取失败：${e?.message || String(e)}`;
             } finally {
                 loading.value = false;
             }

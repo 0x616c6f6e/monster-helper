@@ -75,6 +75,17 @@
                 <div class="m-right">
                     <n-text class="m-section-title">当前进度</n-text>
                     <n-flex vertical>
+                        <template v-if="currentMonsterProgress">
+                            <n-flex justify="space-between">
+                                <span class="u-label">本周剩余次数</span>
+                                <n-text>{{ formatMonsterProgressText(currentMonsterProgress) }}</n-text>
+                            </n-flex>
+                            <n-text depth="3" class="u-progress-source">
+                                茗伊快照 {{ formatMonsterSnapshotTime(currentMonsterProgress.time) }} · 自动判定{{
+                                    getMonsterProgressStatusText(currentMonsterProgress)
+                                }}
+                            </n-text>
+                        </template>
                         <n-flex justify="space-between">
                             <span class="u-label">当前</span>
                             <n-flex v-if="role.cd">
@@ -183,6 +194,12 @@ import { defaultRole } from "@/assets/data/role";
 import { MonsterSkillBook } from "@/services/game";
 import { EXCHANGE_SEAL_BOOK_ID, TONGBEN_JIEXI_BOOK_ID } from "@/assets/data/game";
 import { getShuyingPageBookId, isShuyingPageBookId, shuyingPagesState } from "@/utils/shuyingPages";
+import { formatMonsterSnapshotTime } from "@/utils/monsterSkillsDb";
+import {
+    formatMonsterProgressText,
+    getMonsterProgressStatusText,
+    isMonsterProgressCurrent,
+} from "@/utils/mingyiProgress";
 
 // 更新技能列表逻辑
 const skillParse = ref<InstanceType<typeof SkillParse> | null>(null);
@@ -264,6 +281,10 @@ const displayBooks = computed<SkillBook[]>(() => {
 });
 const spiritEndurance = computed(() => {
     return useRoleStore().calcSpiritAndEndurance(role.value).value;
+});
+const currentMonsterProgress = computed(() => {
+    const progress = role.value.monsterProgress;
+    return progress && isMonsterProgressCurrent(progress) ? progress : null;
 });
 const teachList = computed(() => {
     const result: [number, string[]][] = [];
@@ -409,6 +430,11 @@ defineExpose({
 
         .u-label {
             opacity: 0.7;
+        }
+        .u-progress-source {
+            font-size: 12px;
+            line-height: 1.4;
+            margin-top: -6px;
         }
     }
     .m-teach-list {

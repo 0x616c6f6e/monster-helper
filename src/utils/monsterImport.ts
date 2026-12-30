@@ -4,6 +4,7 @@ import type { BagSkillBookRecord, MonsterSkillRecord } from "@/utils/monsterSkil
 import { getSchoolIdByForceId } from "@/utils/game";
 import { getDefaultCanTreat } from "@/utils/role";
 import { parseShuyingPageLevelFromName } from "@/utils/shuyingPages";
+import { getMonsterProgressCdValue } from "@/utils/mingyiProgress";
 
 type LegacyRole = Role & { fengyingGuid?: string };
 
@@ -95,6 +96,13 @@ export const importMonsterRecords = (
             if (record.inventory !== undefined) exist.inventory = record.inventory;
             if (record.exchangeSealCount !== undefined) exist.exchangeSealCount = record.exchangeSealCount;
             if (record.shuyingPages !== undefined) exist.shuyingPages = record.shuyingPages;
+            if (record.monsterProgress === null) {
+                delete exist.monsterProgress;
+            } else if (record.monsterProgress !== undefined) {
+                exist.monsterProgress = { ...record.monsterProgress };
+                const cdValue = getMonsterProgressCdValue(exist.monsterProgress);
+                if (cdValue !== null) exist.cd = cdValue;
+            }
             if (schoolId) {
                 const wasDefaultTreat = exist.canTreat === undefined || exist.canTreat === getDefaultCanTreat(exist.schoolId);
                 exist.schoolId = schoolId;
@@ -107,6 +115,8 @@ export const importMonsterRecords = (
             if (exist.canTreat === undefined) exist.canTreat = getDefaultCanTreat(exist.schoolId);
             updated++;
         } else {
+            const progress = record.monsterProgress || undefined;
+            const cdValue = progress ? getMonsterProgressCdValue(progress) : null;
             roleStore.roles.push({
                 id: nanoid(),
                 account,
@@ -123,6 +133,8 @@ export const importMonsterRecords = (
                 guid: record.guid,
                 snapshotTime: record.time * 1000,
                 snapshotSource: "fengying",
+                monsterProgress: progress,
+                ...(cdValue !== null ? { cd: cdValue } : {}),
             });
             added++;
         }
