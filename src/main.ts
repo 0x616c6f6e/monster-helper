@@ -15,7 +15,11 @@ import {
 import { initCloudSync } from "./utils/cloudSync";
 import { initAutoImport } from "./utils/autoImport";
 import { ensureShuyingPages, shuyingPagesState } from "./utils/shuyingPages";
+import { browseState, setupBrowseModeFromLocation } from "./utils/browseMode";
+import { initBrowseViewer } from "./utils/browseViewer";
 
+const browsing = setupBrowseModeFromLocation();
+if (browsing) document.title = `浏览 ${browseState.roomCode} · 百战小助手`;
 const app = createApp(App);
 
 const router = createRouter();
@@ -60,8 +64,12 @@ if (remappedRoleIds.size) {
 migrateLegacyStatBackgrounds(settingStore);
 migrateLegacyStatBossFloorLimits(settingStore);
 
-initCloudSync(pinia);
-initAutoImport(pinia);
+if (browsing) {
+    void initBrowseViewer(pinia);
+} else {
+    initCloudSync(pinia);
+    initAutoImport(pinia);
+}
 void ensureShuyingPages().then(() => {
     if (!shuyingPagesState.error) {
         pruneInactiveShuyingPageColumns(

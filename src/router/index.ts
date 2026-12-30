@@ -1,4 +1,5 @@
 import { useRoleStore } from "@/store/role";
+import { getBrowseRoomCode } from "@/utils/browseMode";
 import { createWebHistory, createRouter as _createRouter, RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
@@ -57,8 +58,21 @@ const routes: RouteRecordRaw[] = [
 ];
 
 export const createRouter = () => {
-    return _createRouter({
+    const router = _createRouter({
         history: createWebHistory(import.meta.env.BASE_URL),
         routes,
     });
+    // 浏览窗口内切到其他页面（统计/首领/规划等）时也保留房间码，
+    // 刷新页面仍然是同一个浏览窗口，而不是回到自己的账号。
+    router.beforeEach((to) => {
+        const room = getBrowseRoomCode();
+        if (!room || to.query.browse === room) return true;
+        return {
+            path: to.path,
+            query: { ...to.query, browse: room },
+            hash: to.hash,
+            replace: true,
+        };
+    });
+    return router;
 };

@@ -4,6 +4,7 @@ import { createDiscreteApi } from "naive-ui";
 import { useRoleStore } from "@/store/role";
 import { migrateLegacyStatBackgrounds, pruneInactiveShuyingPageColumns, useSettingStore } from "@/store/setting";
 import { shuyingPagesState } from "@/utils/shuyingPages";
+import { isBrowseMode } from "@/utils/browseMode";
 
 /**
  * 无密码的云同步：用户名就是共享键。
@@ -27,7 +28,7 @@ const CLOUD_BRANCH = "main";
 // 由构建期注入；仅授权 mizukico/monster-helper-data 的 Contents 读写。
 const CLOUD_DATA_TOKEN = (import.meta.env.VITE_CLOUD_DATA_TOKEN as string | undefined) || "";
 
-interface RoleSnapshot {
+export interface RoleSnapshot {
     roles: Role[];
     accountOrder: string[];
     /** 已屏蔽统计的 GUID（后续导入跳过）。旧云端记录可能没有此字段。 */
@@ -167,6 +168,28 @@ const readCloudFile = async (): Promise<CloudFile> => {
     return { root: normalizeRoot(JSON.parse(raw || "{}")), sha: file.sha as string };
 };
 
+export type BrowseSnapshotFetchResult =
+    | { ok: true; found: true; data: RoleSnapshot; updatedAt: number }
+    | { ok: true; found: false }
+    | { ok: false; error: string };
+
+/** 浏览窗口一次性读取队友快照；不修改任何云同步状态，也不会自动轮询。 */
+export const fetchCloudSnapshotForBrowse = async (rawUsername: string): Promise<BrowseSnapshotFetchResult> => {
+    const username = rawUsername.trim();
+    if (!username) return { ok: false, error: "请输入队友的房间码" };
+    try {
+        const { root } = await readCloudFile();
+        const record = root.users[username];
+        if (!record) return { ok: true, found: false };
+        if (!record.data || !Array.isArray(record.data.roles)) {
+            return { ok: false, error: `房间「${username}」的云端数据格式不正确` };
+        }
+        return { ok: true, found: true, data: record.data, updatedAt: record.updatedAt };
+    } catch (error) {
+        return { ok: false, error: messageOf(error) };
+    }
+};
+
 const writeCloudFile = async (root: CloudRoot, sha: string, message: string) => {
     const content = bytesToBase64(new TextEncoder().encode(JSON.stringify(root, null, 2)));
     const response = await fetch(
@@ -226,6 +249,7 @@ const applyCloudRecord = async (record: CloudUserRecord) => {
 };
 
 export const scheduleCloudPush = () => {
+    if (isBrowseMode()) return;
     if (!cloudSyncState.initialized || !cloudSyncState.username || applyingRemote || !roleStore) return;
     if (saveTimer) clearTimeout(saveTimer);
     const attempt = () => {
@@ -241,6 +265,7 @@ export const scheduleCloudPush = () => {
 };
 
 export const pushToCloud = async (force = false) => {
+    if (isBrowseMode()) return false;
     if (!roleStore || !cloudSyncState.username) return false;
     if (cloudSyncState.loading || cloudSyncState.saving) return false;
     const snapshot = currentSnapshot();
@@ -294,6 +319,7 @@ export const pushToCloud = async (force = false) => {
 };
 
 export const pullFromCloud = async (force = false) => {
+    if (isBrowseMode()) return { ok: false as const, reason: "browse-mode" };
     if (!roleStore || !cloudSyncState.username) return { ok: false as const, reason: "no-user" };
     if (cloudSyncState.loading || cloudSyncState.saving) return { ok: false as const, reason: "busy" };
     cloudSyncState.loading = true;
@@ -320,6 +346,7 @@ export const pullFromCloud = async (force = false) => {
 };
 
 export const connectCloudUser = async (rawUsername: string) => {
+    if (isBrowseMode()) return { ok: false as const, reason: "browse-mode" };
     if (!roleStore) return { ok: false as const, reason: "not-initialized" };
     const username = rawUsername.trim();
     if (!username) return { ok: false as const, reason: "empty" };
@@ -348,6 +375,7 @@ export const connectCloudUser = async (rawUsername: string) => {
 };
 
 export const createCloudUser = async (rawUsername: string) => {
+    if (isBrowseMode()) return { ok: false as const, reason: "browse-mode" };
     if (!roleStore) return { ok: false as const, reason: "not-initialized" };
     const username = rawUsername.trim();
     if (!username) return { ok: false as const, reason: "empty" };
@@ -387,6 +415,7 @@ export const createCloudUser = async (rawUsername: string) => {
 };
 
 export const disconnectCloud = async () => {
+    if (isBrowseMode()) return false;
     if (!roleStore) return false;
     if (cloudSyncState.username && currentSnapshot() !== lastSyncedSnapshot) {
         const saved = await pushToCloud();
@@ -402,6 +431,8 @@ export const disconnectCloud = async () => {
 };
 
 export const initCloudSync = (pinia: Pinia) => {
+    // 浏览窗口绝不能进入日常云同步：不读自己的云用户名、不启动轮询、不挂自动保存。
+    if (isBrowseMode()) return;
     if (cloudSyncState.initialized) return;
     roleStore = useRoleStore(pinia);
     settingStore = useSettingStore(pinia);

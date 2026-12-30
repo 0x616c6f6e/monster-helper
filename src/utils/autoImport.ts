@@ -4,6 +4,7 @@ import { createDiscreteApi } from "naive-ui";
 import { useRoleStore } from "@/store/role";
 import { useGameStore } from "@/store/game";
 import { cloudSyncState, pullFromCloud } from "@/utils/cloudSync";
+import { isBrowseMode } from "@/utils/browseMode";
 import { attachBagBooksToRecords, importMonsterRecords } from "@/utils/monsterImport";
 import {
     attachMingyiProgressToRecords,
@@ -384,6 +385,7 @@ const onFirstPointer = () => {
 };
 
 export const initAutoImport = (pinia: Pinia) => {
+    if (isBrowseMode()) return;
     if (autoImportState.initialized) return;
     roleStore = useRoleStore(pinia);
     gameStore = useGameStore(pinia);

@@ -33,10 +33,15 @@
                     </n-flex>
                 </n-flex>
             </n-popover>
-            <n-button @click="cloudDialog?.open()" :type="cloudSyncState.username ? 'success' : 'info'">
+            <n-button
+                v-if="!browseState.active"
+                @click="cloudDialog?.open()"
+                :type="cloudSyncState.username ? 'success' : 'info'"
+            >
                 {{ cloudSyncState.username ? `云同步：${cloudSyncState.username}` : "云同步" }}
             </n-button>
-            <n-button @click="importDialog?.open()" type="info">从游戏目录导入</n-button>
+            <n-button v-if="!browseState.active" @click="browseDialog?.open()" type="warning">浏览队友</n-button>
+            <n-button v-if="!browseState.active" @click="importDialog?.open()" type="info">从游戏目录导入</n-button>
             <n-tag
                 v-if="autoImportState.enabled"
                 size="small"
@@ -45,8 +50,8 @@
             >
                 自动读取{{ autoImportState.watching ? "中" : autoImportState.needsPermission ? "待授权" : "待选目录" }}
             </n-tag>
-            <n-button @click="onCreateRole" type="primary">创建角色</n-button>
-            <n-popconfirm @positive-click="useRoleStore().resetCd()">
+            <n-button v-if="!browseState.active" @click="onCreateRole" type="primary">创建角色</n-button>
+            <n-popconfirm v-if="!browseState.active" @positive-click="useRoleStore().resetCd()">
                 <template #trigger>
                     <n-button type="warning">新的一周</n-button>
                 </template>
@@ -108,6 +113,7 @@
     <role-detail-dialog ref="detailDialog" />
     <monster-skills-import-dialog ref="importDialog" />
     <cloud-sync-dialog ref="cloudDialog" />
+    <browse-room-dialog ref="browseDialog" />
 </template>
 
 <script setup lang="ts">
@@ -118,6 +124,7 @@ import RoleCreateDialog from "../components/role/RoleCreateDialog.vue";
 import RoleDetailDialog from "../components/role/RoleDetailDialog.vue";
 import MonsterSkillsImportDialog from "../components/role/MonsterSkillsImportDialog.vue";
 import CloudSyncDialog from "../components/role/CloudSyncDialog.vue";
+import BrowseRoomDialog from "../components/role/BrowseRoomDialog.vue";
 import { useRoleStore } from "../store/role";
 import { getSearchKey, matchSearch } from "../utils/search";
 import { getSchoolName, schoolIconLink } from "../utils/game";
@@ -125,10 +132,12 @@ import { useSettingStore } from "@/store/setting";
 import { VueDraggable } from "vue-draggable-plus";
 import { cloudSyncState } from "@/utils/cloudSync";
 import { autoImportState } from "@/utils/autoImport";
+import { browseState } from "@/utils/browseMode";
 
 const createDialog = ref<InstanceType<typeof RoleCreateDialog> | null>(null);
 const importDialog = ref<InstanceType<typeof MonsterSkillsImportDialog> | null>(null);
 const cloudDialog = ref<InstanceType<typeof CloudSyncDialog> | null>(null);
+const browseDialog = ref<InstanceType<typeof BrowseRoomDialog> | null>(null);
 const message = useMessage();
 const route = useRoute();
 const router = useRouter();

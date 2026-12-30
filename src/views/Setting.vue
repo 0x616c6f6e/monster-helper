@@ -70,6 +70,7 @@ import { version } from "../../package.json";
 import { useCheckUpdate } from "@/utils/use/update";
 import { useGameStore } from "@/store/game";
 import { useRoute, useRouter } from "vue-router";
+import { isBrowseMode } from "@/utils/browseMode";
 
 const route = useRoute();
 const router = useRouter();
@@ -83,7 +84,7 @@ const onResetSetting = () => {
 };
 const onResetGameData = () => {
     useGameStore().$reset();
-    localStorage.removeItem("game");
+    if (!isBrowseMode()) localStorage.removeItem("game");
     location.reload();
 };
 
