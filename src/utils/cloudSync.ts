@@ -2,7 +2,8 @@ import { nextTick, reactive } from "vue";
 import type { Pinia } from "pinia";
 import { createDiscreteApi } from "naive-ui";
 import { useRoleStore } from "@/store/role";
-import { migrateLegacyStatBackgrounds, useSettingStore } from "@/store/setting";
+import { migrateLegacyStatBackgrounds, pruneInactiveShuyingPageColumns, useSettingStore } from "@/store/setting";
+import { shuyingPagesState } from "@/utils/shuyingPages";
 
 /**
  * 无密码的云同步：用户名就是共享键。
@@ -206,6 +207,12 @@ const applyCloudRecord = async (record: CloudUserRecord) => {
             settingStore.activeStatProfileKey = snapshot.table.activeStatProfileKey;
         }
         migratedBackgrounds = migrateLegacyStatBackgrounds(settingStore);
+        if (shuyingPagesState.loaded && !shuyingPagesState.error) {
+            pruneInactiveShuyingPageColumns(
+                settingStore,
+                shuyingPagesState.activePages.map((page) => page.level)
+            );
+        }
     }
     await nextTick();
     applyingRemote = false;

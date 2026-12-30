@@ -68,6 +68,28 @@ export const migrateLegacyStatBossFloorLimits = (store: {
     return changed;
 };
 
+/** 魔盒物品库更新后，把已经失效的残页列从当前方案/其他方案里清掉。 */
+export const pruneInactiveShuyingPageColumns = (
+    store: { stat: StatProfileSetting; statProfiles?: StatProfile[] },
+    activeLevels: number[]
+) => {
+    const validKeys = new Set(activeLevels.map((level) => `page${level}`));
+    const prune = (stat: StatProfileSetting) => {
+        stat.columns = stat.columns.filter(
+            (column) =>
+                !(
+                    column.type === "basic" &&
+                    /^page\d+$/.test(String(column.key)) &&
+                    !validKeys.has(String(column.key))
+                )
+        );
+    };
+    prune(store.stat);
+    for (const profile of store.statProfiles || []) {
+        if (profile?.stat) prune(profile.stat);
+    }
+};
+
 const createDefaultStatSetting = (): StatProfileSetting => ({
     enableEdit: false,
     dragSortList: [],

@@ -9,11 +9,12 @@ import { useRoleStore } from "./store/role";
 import {
     migrateLegacyStatBackgrounds,
     migrateLegacyStatBossFloorLimits,
+    pruneInactiveShuyingPageColumns,
     useSettingStore,
 } from "./store/setting";
 import { initCloudSync } from "./utils/cloudSync";
 import { initAutoImport } from "./utils/autoImport";
-import { ensureShuyingPages } from "./utils/shuyingPages";
+import { ensureShuyingPages, shuyingPagesState } from "./utils/shuyingPages";
 
 const app = createApp(App);
 
@@ -61,6 +62,13 @@ migrateLegacyStatBossFloorLimits(settingStore);
 
 initCloudSync(pinia);
 initAutoImport(pinia);
-void ensureShuyingPages();
+void ensureShuyingPages().then(() => {
+    if (!shuyingPagesState.error) {
+        pruneInactiveShuyingPageColumns(
+            settingStore,
+            shuyingPagesState.activePages.map((page) => page.level)
+        );
+    }
+});
 
 app.mount("#app");
