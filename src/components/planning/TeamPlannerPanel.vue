@@ -50,10 +50,6 @@
                         class="u-max-group-count"
                     />
                 </n-flex>
-                <n-flex align="center" :wrap="false">
-                    <n-switch v-model:value="settingStore.planning.boostMissingNineWithTenBook" size="small" />
-                    <n-text depth="3">有十缺九提高权重</n-text>
-                </n-flex>
                 <n-button size="small" @click="openSkillPreference">
                     <template #icon>
                         <i-material-symbols:star-rounded />
@@ -193,6 +189,9 @@ const plannerWorker = useTeamPlannerWorker();
 const levelOptions = [
     { label: "九重", value: 9 },
     { label: "十重", value: 10 },
+    { label: "十一重", value: 11 },
+    { label: "十二重", value: 12 },
+    { label: "十三重", value: 13 },
 ];
 const plannerResultLimit = 10;
 const resultPageSize = 1;
@@ -249,7 +248,6 @@ const plannerOptions = computed(() => ({
     mode: planningMode.value,
     maxGroupCount: maxGroupCount.value,
     sortWeight: settingStore.planning.sortWeight ?? 0,
-    boostMissingNineWithTenBook: settingStore.planning.boostMissingNineWithTenBook,
     requirements: settingStore.planning.requirements,
     requiredRoleIds: settingStore.planning.requiredRoleIds || [],
     excludedRoleIds: settingStore.planning.excludedRoleIds || [],
@@ -257,7 +255,7 @@ const plannerOptions = computed(() => ({
     accountGroups: settingStore.planning.accountGroups || [],
     genderSkillReplaceMap: plannerGenderSkillReplaceMap,
     skillWeights: plannerSkillWeights.value,
-    levelWeightMultipliers: settingStore.planning.levelWeightMultipliers || { 9: 1, 10: 2 },
+    levelWeightMultipliers: settingStore.planning.levelWeightMultipliers || { 9: 1, 10: 2, 11: 2, 12: 2, 13: 2 },
 }));
 const resultPage = shallowRef(1);
 

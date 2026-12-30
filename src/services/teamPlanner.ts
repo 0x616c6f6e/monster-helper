@@ -1,6 +1,8 @@
 import { normalizeCanTreat } from "@/utils/role";
 import { getBossDropSkillEntries } from "@/utils/boss-drop";
 
+const MAX_PLANNER_SKILL_LEVEL = 13;
+
 export interface TeamPlannerRequirement {
     skillId: number | null;
     level: number | null;
@@ -19,7 +21,6 @@ export interface TeamPlannerOptions {
     mode?: TeamPlannerMode;
     maxGroupCount?: number;
     sortWeight: number;
-    boostMissingNineWithTenBook: boolean;
     requirements: TeamPlannerRequirement[];
     requiredRoleIds: string[];
     excludedRoleIds?: string[];
@@ -42,7 +43,6 @@ export interface TeamPlannerRoleNeed {
     weight: number;
     score: number;
     converted: boolean;
-    hasHigherBookBlocked: boolean;
     floors: number[];
     bosses: string[];
     sourceBosses: string[];
@@ -90,9 +90,8 @@ export interface TeamPlannerResult {
 
 const targetFloors = {
     min: 81,
-    max: 100,
+    max: 130,
 };
-const missingNineWithTenBookMultiplier = 2;
 const plannerSkillLevelLabel = [
     "未学习",
     "一重",
@@ -105,6 +104,9 @@ const plannerSkillLevelLabel = [
     "八重",
     "九重",
     "十重",
+    "十一重",
+    "十二重",
+    "十三重",
 ] as const;
 
 const getLevelWeightMultiplier = (targetLevel: number, options: Pick<TeamPlannerOptions, "levelWeightMultipliers">) => {
@@ -120,7 +122,8 @@ const getSkillWeight = (
 };
 
 const getBookTargetLevel = (floor: number) => {
-    return floor >= 91 ? 10 : 9;
+    // 新赛季 81~130 层：每 10 层一档，81-90→九重、91-100→十重、…、121-130→十三重。
+    return Math.min(MAX_PLANNER_SKILL_LEVEL, Math.max(1, Math.ceil(floor / 10)));
 };
 
 const canLearnSkill = (skill: MonsterSkill, gender: Gender) => {
@@ -189,6 +192,17 @@ export const getRoleEffectiveSkillLevel = (
     const bookLevels = getUsableBookLevels(role, skillId, skillMap, includeConvertibleBooks, options);
     for (const bookLevel of bookLevels) {
         if (bookLevel <= level) continue;
+        // 新赛季：九重及以上要诀，未习得或不足九重时，1 本直接到九重。
+        if (bookLevel >= 9 && level < 9) {
+            level = 9;
+            continue;
+        }
+        // 达到九重后，每使用一本高于当前重数的要诀可提升一重。
+        if (level >= 9) {
+            level = Math.min(bookLevel, level + 1);
+            continue;
+        }
+        // 一至八重仍按旧规则：只能用下一重数的书逐级提升。
         if (bookLevel === level + 1) {
             level = bookLevel;
         }
@@ -243,7 +257,7 @@ export const getRolePlanningNeeds = (
     role: Role,
     map: WeeklyMonsterMap | null,
     skillMap: Record<number, MonsterSkill>,
-    options: Pick<TeamPlannerOptions, "boostMissingNineWithTenBook" | "genderSkillReplaceMap" | "skillWeights" | "levelWeightMultipliers">
+    options: Pick<TeamPlannerOptions, "genderSkillReplaceMap" | "skillWeights" | "levelWeightMultipliers">
 ) => {
     const needMap = new Map<string, TeamPlannerRoleNeed>();
     const skillLookupMap = getSkillLookupMap(skillMap);
@@ -263,13 +277,7 @@ export const getRolePlanningNeeds = (
             if (effectiveLevel >= targetLevel) continue;
 
             const key = `${targetSkill.id}-${targetLevel}`;
-            const hasHigherBookBlocked =
-                targetLevel === 9 && effectiveLevel < 9 && hasUsableBookLevel(role, targetSkill.id, 10, skillMap, true, options);
-            const baseWeight = getSkillWeight(targetSkill.id, targetLevel, options);
-            const weight =
-                options.boostMissingNineWithTenBook && hasHigherBookBlocked
-                    ? baseWeight * missingNineWithTenBookMultiplier
-                    : baseWeight;
+            const weight = getSkillWeight(targetSkill.id, targetLevel, options);
             const existing = needMap.get(key);
             if (existing) {
                 if (!existing.floors.includes(floor.floor)) existing.floors.push(floor.floor);
@@ -292,7 +300,6 @@ export const getRolePlanningNeeds = (
                 weight,
                 score: weight,
                 converted: droppedSkill.id !== targetSkill.id,
-                hasHigherBookBlocked,
                 floors: [floor.floor],
                 bosses: [boss.name],
                 sourceBosses: [dropEntry.sourceBossName],

@@ -110,6 +110,19 @@ const tableStyle = computed<CSSProperties>(() => {
     return style as CSSProperties;
 });
 
+const levelBackgroundMap = computed(
+    () =>
+        new Map(
+            settingStore.stat.background
+                .filter((item): item is { level: number; color: string } => item.level !== null && Boolean(item.color))
+                .map((item) => [item.level, item.color])
+        )
+);
+const getLevelStyle = (level: number): CSSProperties | undefined => {
+    const color = levelBackgroundMap.value.get(level);
+    return color ? ({ "--m-planning-level-current-bg": color, color: "#fff" } as CSSProperties) : undefined;
+};
+
 const roleColumns = computed(() => props.result.roleReports);
 const starSkillIdSet = computed(() => new Set(props.starSkillIds || []));
 
@@ -228,9 +241,6 @@ const getCellTooltip = (cell: PlannerTableCell) => {
         if (need.isExtraDrop) {
             pieces.push(`由${need.bosses.join("、")}额外掉落${need.sourceBosses.join("、")}技能`);
         }
-        if (need.hasHigherBookBlocked) {
-            pieces.push("背包已有十重书，建议先补九重");
-        }
     }
     if (cell.conflict) {
         pieces.push("与队友需求同一本技能书");
@@ -257,6 +267,7 @@ const renderLevelCell = (row: PlannerTableRow, roleId: string) => {
                             [getLevelClass(cell.currentLevel)]: true,
                             "is-owned": cell.owned,
                         },
+                        style: cell.owned ? undefined : getLevelStyle(cell.currentLevel),
                     },
                     formatPlannerLevel(cell.currentLevel)
                 ),
@@ -310,6 +321,7 @@ const columns = computed<DataTableColumns<PlannerTableRow>>(() => [
                                 "u-planner-level": true,
                                 [getLevelClass(level)]: true,
                             },
+                            style: getLevelStyle(level),
                         },
                         formatPlannerLevel(level)
                     )
@@ -446,23 +458,13 @@ const tableScrollX = computed(() => 286 + roleColumns.value.length * 92);
         padding: 0 6px;
         border: 1px solid color-mix(in srgb, currentColor 36%, transparent);
         border-radius: 4px;
-        background: var(--m-planning-level-empty-bg);
+        background: var(--m-planning-level-current-bg, var(--m-planning-level-empty-bg));
         color: var(--m-planning-tag-text);
         font-size: 12px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         line-height: 1;
         white-space: nowrap;
-
-        &.is-level-9 {
-            background: var(--m-planning-level-9-bg);
-            color: #fff;
-        }
-
-        &.is-level-10 {
-            background: var(--m-planning-level-10-bg);
-            color: #fff;
-        }
 
         &.is-owned {
             border-color: color-mix(in srgb, currentColor 10%, transparent);

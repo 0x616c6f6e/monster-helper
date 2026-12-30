@@ -39,7 +39,7 @@
                             v-model:value="settingStore.statBoss.collectLevel"
                             size="small"
                             :min="0"
-                            :max="10"
+                            :max="13"
                             :step="1"
                             :style="{ width: '100px' }"
                         ></n-input-number>
@@ -198,16 +198,16 @@ const isLoadingWeeklyMap = shallowRef(false);
 
 const dutyFloorOptions = [
     { label: "不隐藏不上班", value: 0 },
-    { label: "只看 70 层以后上班", value: 70 },
-    { label: "只看 80 层以后上班", value: 80 },
-    { label: "只看 90 层以后上班", value: 90 },
+    { label: "只看 100 层以后上班", value: 100 },
+    { label: "只看 110 层以后上班", value: 110 },
+    { label: "只看 120 层以后上班", value: 120 },
 ];
 
 const dutyRecordFloorOptions = [
     { label: "全部楼层", value: 0 },
-    { label: "仅展示 70 层以上", value: 70 },
-    { label: "仅展示 80 层以上", value: 80 },
-    { label: "仅展示 90 层以上", value: 90 },
+    { label: "仅展示 100 层以上", value: 100 },
+    { label: "仅展示 110 层以上", value: 110 },
+    { label: "仅展示 120 层以上", value: 120 },
 ];
 
 const dutyFloorSelectValue = computed({
@@ -218,7 +218,7 @@ const dutyFloorSelectValue = computed({
 });
 
 const dutyRecordFloorSelectValue = computed({
-    get: () => settingStore.statBoss.dutyRecordFloorLimit ?? 80,
+    get: () => settingStore.statBoss.dutyRecordFloorLimit ?? 100,
     set: (value: number) => {
         settingStore.statBoss.dutyRecordFloorLimit = value;
     },
@@ -456,7 +456,7 @@ function getDutyText(dutyInfo: DutyInfo | null) {
 }
 
 function getDisplayDutyRecords(dutyInfo: DutyInfo) {
-    const floorLimit = settingStore.statBoss.dutyRecordFloorLimit ?? 80;
+    const floorLimit = settingStore.statBoss.dutyRecordFloorLimit ?? 100;
     if (!floorLimit) return dutyInfo.records;
     return dutyInfo.records.filter((record) => record.floor >= floorLimit);
 }
@@ -491,7 +491,7 @@ function addDutyRecord(result: Map<string, DutyInfo>, boss: string, record: Duty
 
 function getNextCollectText(row: RoleBossRow, boss: string) {
     if (boss === "恶战") return "收集进度：恶战技能";
-    if (row.collectLevel > 10) return "收集进度：已满";
+    if (row.collectLevel > 13) return "收集进度：已满";
     const missingCount = Math.max(row.collectTotal - row.collectCount, 0);
     const nextLevel = skillLevelLabel[row.collectLevel] || "下一重";
     if (missingCount === 0) return `收集进度：${nextLevel} 已达成`;

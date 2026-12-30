@@ -6,7 +6,11 @@ import { createPinia } from 'pinia'
 import storage from "./store/plugins/storage.ts";
 import { nanoid } from "nanoid";
 import { useRoleStore } from "./store/role";
-import { migrateLegacyStatBackgrounds, useSettingStore } from "./store/setting";
+import {
+    migrateLegacyStatBackgrounds,
+    migrateLegacyStatBossFloorLimits,
+    useSettingStore,
+} from "./store/setting";
 import { initCloudSync } from "./utils/cloudSync";
 import { initAutoImport } from "./utils/autoImport";
 
@@ -52,6 +56,7 @@ if (remappedRoleIds.size) {
 
 // 新赛季上限 13 重：旧的 10/9 重默认染色迁移到 13/12 重。
 migrateLegacyStatBackgrounds(settingStore);
+migrateLegacyStatBossFloorLimits(settingStore);
 
 initCloudSync(pinia);
 initAutoImport(pinia);

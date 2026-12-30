@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { skillWeights } from "@/assets/data/game";
+import { skillLevelLabel, skillWeights } from "@/assets/data/game";
 import { useGameStore } from "@/store/game";
 import { useSettingStore } from "@/store/setting";
 import { iconLink } from "@/utils/game";
@@ -34,18 +34,15 @@ const normalizeLevelMultiplier = (value: number | null | undefined) => {
 
 const getDefaultWeight = (skillId: number) => skillWeights.get(skillId) ?? 1;
 
-const tenLevelWeightMultiplier = computed<number>({
-    get() {
-        return settingStore.planning.levelWeightMultipliers?.[10] ?? 2;
-    },
-    set(value) {
-        settingStore.planning.levelWeightMultipliers = {
-            ...(settingStore.planning.levelWeightMultipliers || {}),
-            9: 1,
-            10: normalizeLevelMultiplier(value),
-        };
-    },
-});
+const weightLevels = [10, 11, 12, 13];
+const getLevelWeightMultiplier = (level: number) => settingStore.planning.levelWeightMultipliers?.[level] ?? 2;
+const setLevelWeightMultiplier = (level: number, value: number | null) => {
+    settingStore.planning.levelWeightMultipliers = {
+        ...(settingStore.planning.levelWeightMultipliers || {}),
+        9: 1,
+        [level]: normalizeLevelMultiplier(value),
+    };
+};
 
 const toggleStar = (skillId: number) => {
     const starSkillIds = new Set(settingStore.planning.starSkillIds || []);
@@ -197,16 +194,19 @@ defineExpose({ open });
     >
         <n-flex vertical :size="12">
             <n-flex align="center" :wrap="true" class="m-level-weight">
-                <n-text depth="3">十重权重倍率</n-text>
-                <n-input-number
-                    v-model:value="tenLevelWeightMultiplier"
-                    size="small"
-                    :min="0.1"
-                    :max="100"
-                    :step="0.1"
-                    :precision="1"
-                    class="u-level-weight-input"
-                />
+                <template v-for="level in weightLevels" :key="level">
+                    <n-text depth="3">{{ skillLevelLabel[level] }}权重倍率</n-text>
+                    <n-input-number
+                        :value="getLevelWeightMultiplier(level)"
+                        size="small"
+                        :min="0.1"
+                        :max="100"
+                        :step="0.1"
+                        :precision="1"
+                        class="u-level-weight-input"
+                        @update:value="setLevelWeightMultiplier(level, $event)"
+                    />
+                </template>
                 <n-text depth="3">九重固定按 1 倍计算</n-text>
             </n-flex>
             <n-input v-model:value="searchValue" clearable placeholder="搜索技能">

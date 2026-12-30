@@ -51,6 +51,23 @@ export const migrateLegacyStatBackgrounds = (store: {
     return changed;
 };
 
+const LEGACY_DUTY_FLOOR_LIMITS = new Set([70, 80, 90]);
+/** 旧赛季的首领楼层筛选（70/80/90 层）迁移到新赛季最低档 100 层。 */
+export const migrateLegacyStatBossFloorLimits = (store: {
+    statBoss: { dutyFloorLimit: number | null; dutyRecordFloorLimit: number };
+}): boolean => {
+    let changed = false;
+    if (store.statBoss.dutyFloorLimit !== null && LEGACY_DUTY_FLOOR_LIMITS.has(store.statBoss.dutyFloorLimit)) {
+        store.statBoss.dutyFloorLimit = 100;
+        changed = true;
+    }
+    if (LEGACY_DUTY_FLOOR_LIMITS.has(store.statBoss.dutyRecordFloorLimit)) {
+        store.statBoss.dutyRecordFloorLimit = 100;
+        changed = true;
+    }
+    return changed;
+};
+
 const createDefaultStatSetting = (): StatProfileSetting => ({
     enableEdit: false,
     dragSortList: [],
@@ -98,7 +115,7 @@ export const useSettingStore = defineStore("setting", {
             hiddenCollectedBoss: true as boolean, // 隐藏已收集
             hiddenAddon: false as boolean, // 隐藏附带的防御技能
             dutyFloorLimit: null as number | null, // 只看指定层数之后本周上班的首领
-            dutyRecordFloorLimit: 80 as number, // 0表示全部，只展示指定层数之后的值班记录
+            dutyRecordFloorLimit: 100 as number, // 0表示全部，只展示指定层数之后的值班记录
         },
         map: {
             range: "last50" as "all" | "last50" | "last30",
@@ -107,7 +124,6 @@ export const useSettingStore = defineStore("setting", {
             mode: "recommend" as "recommend" | "assign",
             sortWeight: 0,
             maxGroupCount: 25,
-            boostMissingNineWithTenBook: true,
             requirements: [] as { skillId: number | null; level: number | null }[],
             requiredRoleIds: [] as string[],
             excludedRoleIds: [] as string[],
@@ -115,7 +131,7 @@ export const useSettingStore = defineStore("setting", {
             accountGroups: [] as { id: string; name: string; accounts: string[] }[],
             starSkillIds: [] as number[],
             customSkillWeights: {} as Record<number, number>,
-            levelWeightMultipliers: { 9: 1, 10: 2 } as Record<number, number>,
+            levelWeightMultipliers: { 9: 1, 10: 2, 11: 2, 12: 2, 13: 2 } as Record<number, number>,
         },
     }),
     actions: {
