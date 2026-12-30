@@ -44,6 +44,7 @@
                                     :class="{
                                         'is-effect': floor.nEffectID > 0,
                                         'is-elite': floor.floor % column === 0,
+                                        'is-anomaly': isAnomalyBossFloor(floor),
                                     }"
                                 >
                                     <div class="u-img-index">
@@ -64,6 +65,7 @@
                                         >
                                     </div>
                                     <div class="u-elite"></div>
+                                    <div class="u-anomaly"></div>
                                 </div>
                             </template>
                             <div class="m-map-tip">
@@ -121,6 +123,7 @@ const themeVars = useThemeVars();
 const column = 10;
 const fallbackAvatar = "https://img.jx3box.com/pve/baizhan/fbcdpanel02_51.png";
 const fallbackEffectIcon = 18505;
+const anomalyBossNames = new Set(["肖红", "程沐华·青年", "韦柔丝·困境", "雨卓承·隐居"]);
 const rangeOptions = [
     { label: "全部", value: "all" },
     { label: "后50层", value: "last50" },
@@ -137,6 +140,12 @@ const visibleFloors = computed(() => {
 const rows = computed(() => chunk(visibleFloors.value, column));
 
 const rowListClass = computed(() => (rows.value.length % 2 ? "is-odd" : "is-even"));
+
+/** 异象首领只在这两段层数随机出现；按首领全名识别，避免把普通版本的同一首领算进去。 */
+const isAnomalyBossFloor = (floor: WeeklyMonsterMapFloor) => {
+    if (!floor.boss?.name || !anomalyBossNames.has(floor.boss.name)) return false;
+    return (floor.floor >= 111 && floor.floor <= 119) || (floor.floor >= 121 && floor.floor <= 129);
+};
 
 const isReverseRow = (row: WeeklyMonsterMapFloor[]) => {
     const firstFloor = row[0]?.floor || 1;
@@ -160,6 +169,7 @@ const mapThemeStyle = computed<CSSProperties>(() => {
         "--m-map-warning-color-suppl": vars.warningColorSuppl,
         "--m-map-index-color": vars.textColor3,
         "--m-map-index-active-color": vars.warningColorPressed,
+        "--m-map-anomaly-color": "#8b5cf6",
         "--m-map-index-text-color": isDark ? "#000" : "#fff",
         "--m-map-effect-index-text-color": isDark ? "#000" : "#fff",
         "--m-scrollbar-color": vars.scrollbarColor,
@@ -397,7 +407,8 @@ const updatedText = computed(() => {
             color: var(--m-map-warning-color-suppl);
         }
 
-        .u-elite {
+        .u-elite,
+        .u-anomaly {
             display: none;
             position: absolute;
             top: -@border;
@@ -407,6 +418,10 @@ const updatedText = computed(() => {
             background-color: var(--m-map-index-active-color);
             clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
             transform: rotate(90deg);
+        }
+
+        .u-anomaly {
+            background-color: var(--m-map-anomaly-color);
         }
 
         &.is-effect {
@@ -421,6 +436,12 @@ const updatedText = computed(() => {
 
         &.is-elite {
             .u-elite {
+                display: block;
+            }
+        }
+
+        &.is-anomaly {
+            .u-anomaly {
                 display: block;
             }
         }
