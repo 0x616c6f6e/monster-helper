@@ -9,8 +9,10 @@ import { isBrowseMode } from "@/utils/browseMode";
 /**
  * 无密码的云同步：用户名就是共享键。
  *
- * 数据保存在私有 GitHub 仓库 mizukico/monster-helper-data 的 sync.json：
- * { version: 1, users: { [username]: { updatedAt, data: { roles, accountOrder, table } } } }
+ * 数据保存在私有 GitHub 数据仓库 mizukico/monster-helper-data 的
+ * rooms/<用户名 SHA-256>.json：每个云用户名单独一个文件，互不影响。
+ * 每个文件是 { version: 1, username, updatedAt, data: { roles, accountOrder, table } }。
+ * 旧版把所有用户放在 sync.json；新代码只会把它作为未迁移房间的只读后备。
  * table 是统计页的表格设置（当前方案 stat、方案列表 statProfiles、当前方案 key）。
  *
  * 站点内置一枚只授权该数据仓库 Contents 读写的细粒度令牌；访客/设备只需要
@@ -23,7 +25,8 @@ import { isBrowseMode } from "@/utils/browseMode";
 const CLOUD_USER_KEY = "mh-cloud-username";
 const GITHUB_API = "https://api.github.com";
 const CLOUD_REPO = "mizukico/monster-helper-data";
-const CLOUD_DATA_PATH = "sync.json";
+const CLOUD_LEGACY_PATH = "sync.json";
+const CLOUD_ROOMS_DIR = "rooms";
 const CLOUD_BRANCH = "main";
 // 由构建期注入；仅授权 mizukico/monster-helper-data 的 Contents 读写。
 const CLOUD_DATA_TOKEN = (import.meta.env.VITE_CLOUD_DATA_TOKEN as string | undefined) || "";
@@ -51,6 +54,16 @@ interface CloudRoot {
 interface CloudFile {
     root: CloudRoot;
     sha: string;
+}
+interface CloudTextFile {
+    text: string;
+    sha: string;
+}
+interface LoadedCloudUser {
+    record: CloudUserRecord | null;
+    /** 已有房间文件时用于更新；还没有房间文件（从旧 sync.json 读取）时为 undefined。 */
+    roomSha?: string;
+    fromLegacy: boolean;
 }
 
 export const cloudSyncState = reactive({
@@ -151,11 +164,19 @@ const normalizeRoot = (raw: unknown): CloudRoot => {
     };
 };
 
-const readCloudFile = async (): Promise<CloudFile> => {
-    const response = await fetch(
-        `${GITHUB_API}/repos/${CLOUD_REPO}/contents/${CLOUD_DATA_PATH}?ref=${encodeURIComponent(CLOUD_BRANCH)}`,
-        { headers: githubHeaders(), cache: "no-store" }
-    );
+const cloudContentsUrl = (path: string) =>
+    `${GITHUB_API}/repos/${CLOUD_REPO}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+/**
+ * 读一个云端文本文件。GitHub Contents API 对大于 1MB 的文件返回空 content，
+ * 这时改用 Git Blob API（单个 blob 上限 100MB）。
+ */
+const readCloudTextFile = async (path: string): Promise<CloudTextFile | null> => {
+    const response = await fetch(`${cloudContentsUrl(path)}?ref=${encodeURIComponent(CLOUD_BRANCH)}`, {
+        headers: githubHeaders(),
+        cache: "no-store",
+    });
+    if (response.status === 404) return null;
     if (!response.ok) {
         throw new Error(
             response.status === 401
@@ -164,8 +185,63 @@ const readCloudFile = async (): Promise<CloudFile> => {
         );
     }
     const file = await response.json();
-    const raw = new TextDecoder().decode(base64ToBytes(file.content || ""));
-    return { root: normalizeRoot(JSON.parse(raw || "{}")), sha: file.sha as string };
+    let encoded = file.content || "";
+    if (!encoded) {
+        const blobResponse = await fetch(`${GITHUB_API}/repos/${CLOUD_REPO}/git/blobs/${file.sha}`, {
+            headers: githubHeaders(),
+            cache: "no-store",
+        });
+        if (!blobResponse.ok) {
+            throw new Error(`GitHub 云端读取失败（HTTP ${blobResponse.status}）`);
+        }
+        const blob = await blobResponse.json();
+        encoded = blob.content || "";
+    }
+    return { text: new TextDecoder().decode(base64ToBytes(encoded)), sha: file.sha as string };
+};
+
+const readLegacyCloudFile = async (): Promise<CloudFile | null> => {
+    const file = await readCloudTextFile(CLOUD_LEGACY_PATH);
+    if (!file) return null;
+    return { root: normalizeRoot(JSON.parse(file.text || "{}")), sha: file.sha };
+};
+
+const sha256Hex = async (value: string): Promise<string> => {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+
+/** 每个云用户名对应 rooms/<SHA-256>.json，不再把所有用户塞进一个文件。 */
+const getCloudRoomPath = async (username: string): Promise<string> =>
+    `${CLOUD_ROOMS_DIR}/${await sha256Hex(username)}.json`;
+
+const normalizeCloudUserRecord = (raw: any): CloudUserRecord => {
+    if (!raw || typeof raw !== "object" || !raw.data || !Array.isArray(raw.data.roles)) {
+        throw new Error("云端角色数据格式不正确");
+    }
+    return { updatedAt: Number(raw.updatedAt) || 0, data: raw.data as RoleSnapshot };
+};
+
+/**
+ * 读取一个云用户名对应的记录。优先房间独立文件；
+ * 旧版 sync.json 里还没有迁移出来的用户作为只读后备。
+ */
+const readCloudUserRecord = async (username: string): Promise<LoadedCloudUser> => {
+    const roomFile = await readCloudTextFile(await getCloudRoomPath(username));
+    if (roomFile) {
+        const raw = JSON.parse(roomFile.text || "{}");
+        if (raw.username && raw.username !== username) {
+            throw new Error("云端房间文件与用户名不匹配");
+        }
+        return { record: normalizeCloudUserRecord(raw), roomSha: roomFile.sha, fromLegacy: false };
+    }
+    const legacy = await readLegacyCloudFile();
+    const record = legacy?.root.users[username];
+    return {
+        record: record ? normalizeCloudUserRecord(record) : null,
+        roomSha: undefined,
+        fromLegacy: Boolean(record),
+    };
 };
 
 export type BrowseSnapshotFetchResult =
@@ -178,8 +254,7 @@ export const fetchCloudSnapshotForBrowse = async (rawUsername: string): Promise<
     const username = rawUsername.trim();
     if (!username) return { ok: false, error: "请输入队友的房间码" };
     try {
-        const { root } = await readCloudFile();
-        const record = root.users[username];
+        const { record } = await readCloudUserRecord(username);
         if (!record) return { ok: true, found: false };
         if (!record.data || !Array.isArray(record.data.roles)) {
             return { ok: false, error: `房间「${username}」的云端数据格式不正确` };
@@ -190,17 +265,31 @@ export const fetchCloudSnapshotForBrowse = async (rawUsername: string): Promise<
     }
 };
 
-const writeCloudFile = async (root: CloudRoot, sha: string, message: string) => {
-    const content = bytesToBase64(new TextEncoder().encode(JSON.stringify(root, null, 2)));
+const writeCloudRoomFile = async (
+    username: string,
+    record: CloudUserRecord,
+    sha: string | undefined,
+    message: string
+) => {
+    // 紧凑 JSON（不缩进）能显著减小体积；房间文件本身就是一个用户的小文件。
+    const payload = JSON.stringify({
+        version: 1,
+        username,
+        updatedAt: record.updatedAt,
+        data: record.data,
+    });
+    const content = bytesToBase64(new TextEncoder().encode(payload));
+    const body: Record<string, unknown> = { message, content, branch: CLOUD_BRANCH };
+    if (sha) body.sha = sha;
     const response = await fetch(
-        `${GITHUB_API}/repos/${CLOUD_REPO}/contents/${CLOUD_DATA_PATH}`,
+        cloudContentsUrl(await getCloudRoomPath(username)),
         {
             method: "PUT",
             headers: { ...githubHeaders(), "Content-Type": "application/json" },
-            body: JSON.stringify({ message, content, sha, branch: CLOUD_BRANCH }),
+            body: JSON.stringify(body),
         }
     );
-    if (response.status === 409) throw new Error("GitHub_CONFLICT");
+    if (response.status === 409 || response.status === 422) throw new Error("GitHub_CONFLICT");
     if (!response.ok) {
         throw new Error(
             response.status === 401
@@ -268,6 +357,7 @@ export const pushToCloud = async (force = false) => {
     if (isBrowseMode()) return false;
     if (!roleStore || !cloudSyncState.username) return false;
     if (cloudSyncState.loading || cloudSyncState.saving) return false;
+    const username = cloudSyncState.username;
     const snapshot = currentSnapshot();
     if (!force && snapshot === lastSyncedSnapshot) return true;
     cloudSyncState.saving = true;
@@ -278,8 +368,7 @@ export const pushToCloud = async (force = false) => {
             data: JSON.parse(snapshot) as RoleSnapshot,
         };
         for (let attempt = 0; attempt < 4; attempt++) {
-            const { root, sha } = await readCloudFile();
-            const remoteRecord = root.users[cloudSyncState.username];
+            const { record: remoteRecord, roomSha } = await readCloudUserRecord(username);
             if (remoteRecord && recordStamp(remoteRecord) !== lastRemoteStamp) {
                 if (JSON.stringify(remoteRecord.data) === snapshot) {
                     // 内容一致（例如另一台设备刚上传了同样的结果），直接接受远端版本。
@@ -294,9 +383,8 @@ export const pushToCloud = async (force = false) => {
                 notifyCloudChanged();
                 return false;
             }
-            root.users[cloudSyncState.username] = record;
             try {
-                await writeCloudFile(root, sha, `Update roles for ${cloudSyncState.username}`);
+                await writeCloudRoomFile(username, record, roomSha, `Update roles for ${username}`);
                 lastRemoteStamp = recordStamp(record);
                 lastSyncedSnapshot = snapshot;
                 cloudSyncState.lastSyncedAt = Date.now();
@@ -325,8 +413,7 @@ export const pullFromCloud = async (force = false) => {
     cloudSyncState.loading = true;
     cloudSyncState.error = "";
     try {
-        const { root } = await readCloudFile();
-        const record = root.users[cloudSyncState.username];
+        const { record } = await readCloudUserRecord(cloudSyncState.username);
         if (!record) return { ok: true as const, found: false as const };
         if (!force && recordStamp(record) === lastRemoteStamp) {
             return { ok: true as const, found: true as const, unchanged: true as const };
@@ -359,8 +446,7 @@ export const connectCloudUser = async (rawUsername: string) => {
     cloudSyncState.loading = true;
     cloudSyncState.error = "";
     try {
-        const { root } = await readCloudFile();
-        const record = root.users[username];
+        const { record } = await readCloudUserRecord(username);
         if (!record) return { ok: true as const, found: false as const };
         await applyCloudRecord(record);
         cloudSyncState.username = username;
@@ -389,11 +475,10 @@ export const createCloudUser = async (rawUsername: string) => {
     try {
         const record: CloudUserRecord = { updatedAt: Date.now(), data: cloneSnapshot() };
         for (let attempt = 0; attempt < 4; attempt++) {
-            const { root, sha } = await readCloudFile();
-            if (root.users[username]) return { ok: true as const, exists: true as const };
-            root.users[username] = record;
+            const { record: existing } = await readCloudUserRecord(username);
+            if (existing) return { ok: true as const, exists: true as const };
             try {
-                await writeCloudFile(root, sha, `Create cloud user ${username}`);
+                await writeCloudRoomFile(username, record, undefined, `Create cloud user ${username}`);
                 cloudSyncState.username = username;
                 localStorage.setItem(CLOUD_USER_KEY, username);
                 lastRemoteStamp = recordStamp(record);
