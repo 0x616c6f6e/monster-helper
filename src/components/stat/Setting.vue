@@ -327,13 +327,13 @@ const staticBasicSelects = [
     { label: "进度备注", value: "cdRemark" },
     { label: "备注", value: "remark" },
 ];
-// 殊影残页列随魔盒物品库动态增删：当前有效的残页按重数从高到低，标签 残页9 / 残页8 …
+// 殊影残页列随魔盒物品库动态增删：当前有效的残页按重数从高到低，标签 页9 / 页8 …
 const basicSelects = computed(() => {
     const columns = useSettingStore().stat.columns;
     return [
         ...staticBasicSelects,
         ...shuyingPagesState.activePages.map((page) => ({
-            label: `残页${page.level}`,
+            label: `页${page.level}`,
             value: `page${page.level}`,
         })),
     ].map((item) => ({
