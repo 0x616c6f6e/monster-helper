@@ -117,12 +117,11 @@ export const useGameStore = defineStore("game", {
             }
             const post = await getJx3boxPost(101669);
             if (!post || !post.post_content) return;
-            // 解析文章内容
-            const dom = document.createElement("div");
-            dom.innerHTML = post.post_content;
-            const bossListDom = dom.querySelector("[data-type='boss-list']");
+            // 使用 DOMParser 离线解析，避免触发外部 HTML 中的资源加载或脚本事件
+            const doc = new DOMParser().parseFromString(post.post_content, "text/html");
+            const bossListDom = doc.querySelector("[data-type='boss-list']");
             if (!bossListDom) return;
-            const content = bossListDom.innerHTML.trim();
+            const content = (bossListDom.textContent || "").trim();
             try {
                 const bossListParseResult = JSON.parse(content);
                 this.bossList = bossListParseResult;

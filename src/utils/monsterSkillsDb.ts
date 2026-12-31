@@ -296,9 +296,31 @@ export const readBagStatisticsFileFromDirectory = async (root: any): Promise<Fil
 };
 
 /**
+ * 对游戏客户端 userdata 下的登录账号目录名（常见为手机号、邮箱或登录 ID）做脱敏，
+ * 避免真实登录账号随角色数据被导出、云同步或通过队友浏览窗口暴露。
+ */
+export const maskGameAccountName = (raw: string): string => {
+    const value = raw.trim();
+    if (!value) return "";
+    if (/^\d{7,}$/.test(value)) {
+        return `${value.slice(0, 3)}****${value.slice(-4)}`;
+    }
+    const atIndex = value.indexOf("@");
+    if (atIndex > 0) {
+        const local = value.slice(0, atIndex);
+        const domain = value.slice(atIndex);
+        const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+        return `${visible}***${domain}`;
+    }
+    if (value.length <= 2) return `${value.slice(0, 1)}*`;
+    if (value.length <= 5) return `${value.slice(0, 1)}***${value.slice(-1)}`;
+    return `${value.slice(0, 2)}***${value.slice(-2)}`;
+};
+
+/**
  * 从 <SeasunGame>/Game/JX3/bin/zhcn_hd/userdata 读账号归属：
  * userdata\<账号>\<区服>\<服务器>\<角色名>\...
- * 返回 `${server}\u0000${roleName}` → 账号名数组（同名同服若出现在多账号下则不唯一）。
+ * 返回 `${server}\u0000${roleName}` → 脱敏后的账号名数组（同名同服若出现在多账号下则不唯一）。
  */
 export const readAccountRoleMapFromSeasunDirectory = async (root: any): Promise<Record<string, string[]>> => {
     let current = root;
@@ -313,6 +335,8 @@ export const readAccountRoleMapFromSeasunDirectory = async (root: any): Promise<
     const entriesOf = (dir: any): AsyncIterable<[string, any]> => dir.entries();
     for await (const [accountName, accountHandle] of entriesOf(current)) {
         if (accountHandle.kind !== "directory") continue;
+        const maskedAccount = maskGameAccountName(accountName);
+        if (!maskedAccount) continue;
         for await (const [, regionHandle] of entriesOf(accountHandle)) {
             if (regionHandle.kind !== "directory") continue;
             for await (const [, serverHandle] of entriesOf(regionHandle)) {
@@ -321,7 +345,9 @@ export const readAccountRoleMapFromSeasunDirectory = async (root: any): Promise<
                     if (roleHandle.kind !== "directory") continue;
                     const key = `${serverHandle.name}\u0000${roleName}`;
                     if (!result[key]) result[key] = [];
-                    result[key].push(accountName);
+                    if (!result[key].includes(maskedAccount)) {
+                        result[key].push(maskedAccount);
+                    }
                 }
             }
         }
