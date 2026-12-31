@@ -1,0 +1,14 @@
+.git
+.github
+.vscode
+.idea
+node_modules
+dist
+dist-ssr
+src-tauri
+demo
+docs
+tests
+*.log
+*.local
+.DS_Store
