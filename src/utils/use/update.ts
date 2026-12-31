@@ -24,10 +24,14 @@ export const useCheckUpdate = (notification: NotificationApiInjection) => {
                                         default: () => log.version,
                                     }
                                 ),
-                                h("div", {
-                                    class: "c-update-logs",
-                                    innerHTML: log.content,
-                                })
+                                h(
+                                    "div",
+                                    {
+                                        class: "c-update-logs",
+                                        style: { whiteSpace: "pre-line" },
+                                    },
+                                    log.content
+                                )
                             );
                         }
 

@@ -25,7 +25,6 @@ import { isBrowseMode } from "@/utils/browseMode";
 const CLOUD_USER_KEY = "mh-cloud-username";
 const GITHUB_API = "https://api.github.com";
 const CLOUD_REPO = "mizukico/monster-helper-data";
-const CLOUD_LEGACY_PATH = "sync.json";
 const CLOUD_ROOMS_DIR = "rooms";
 const CLOUD_BRANCH = "main";
 // 由构建期注入；仅授权 mizukico/monster-helper-data 的 Contents 读写。
@@ -47,23 +46,14 @@ interface CloudUserRecord {
     updatedAt: number;
     data: RoleSnapshot;
 }
-interface CloudRoot {
-    version: number;
-    users: Record<string, CloudUserRecord>;
-}
-interface CloudFile {
-    root: CloudRoot;
-    sha: string;
-}
 interface CloudTextFile {
     text: string;
     sha: string;
 }
 interface LoadedCloudUser {
     record: CloudUserRecord | null;
-    /** 已有房间文件时用于更新；还没有房间文件（从旧 sync.json 读取）时为 undefined。 */
+    /** 已有房间文件时用于更新；新建房间时为 undefined。 */
     roomSha?: string;
-    fromLegacy: boolean;
 }
 
 export const cloudSyncState = reactive({
@@ -79,7 +69,6 @@ let roleStore: ReturnType<typeof useRoleStore> | null = null;
 let settingStore: ReturnType<typeof useSettingStore> | null = null;
 let applyingRemote = false;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let pollTimer: ReturnType<typeof setInterval> | null = null;
 let lastRemoteStamp = "";
 let lastSyncedSnapshot = "";
 
@@ -134,10 +123,15 @@ const currentState = (): RoleSnapshot => {
 const currentSnapshot = () => JSON.stringify(currentState());
 const cloneSnapshot = (): RoleSnapshot => JSON.parse(currentSnapshot()) as RoleSnapshot;
 
-const githubHeaders = (): Record<string, string> => ({
-    Authorization: `Bearer ${CLOUD_DATA_TOKEN}`,
-    Accept: "application/vnd.github+json",
-});
+const githubHeaders = (): Record<string, string> => {
+    if (!CLOUD_DATA_TOKEN) {
+        throw new Error("当前站点未配置云同步令牌，无法使用云同步");
+    }
+    return {
+        Authorization: `Bearer ${CLOUD_DATA_TOKEN}`,
+        Accept: "application/vnd.github+json",
+    };
+};
 
 const bytesToBase64 = (bytes: Uint8Array) => {
     let binary = "";
@@ -153,15 +147,6 @@ const base64ToBytes = (value: string) => {
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return bytes;
-};
-
-const normalizeRoot = (raw: unknown): CloudRoot => {
-    if (!raw || typeof raw !== "object") throw new Error("云端数据格式不正确");
-    const parsed = raw as Partial<CloudRoot>;
-    return {
-        version: 1,
-        users: parsed.users && typeof parsed.users === "object" ? parsed.users : {},
-    };
 };
 
 const cloudContentsUrl = (path: string) =>
@@ -200,12 +185,6 @@ const readCloudTextFile = async (path: string): Promise<CloudTextFile | null> =>
     return { text: new TextDecoder().decode(base64ToBytes(encoded)), sha: file.sha as string };
 };
 
-const readLegacyCloudFile = async (): Promise<CloudFile | null> => {
-    const file = await readCloudTextFile(CLOUD_LEGACY_PATH);
-    if (!file) return null;
-    return { root: normalizeRoot(JSON.parse(file.text || "{}")), sha: file.sha };
-};
-
 const sha256Hex = async (value: string): Promise<string> => {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -222,26 +201,17 @@ const normalizeCloudUserRecord = (raw: any): CloudUserRecord => {
     return { updatedAt: Number(raw.updatedAt) || 0, data: raw.data as RoleSnapshot };
 };
 
-/**
- * 读取一个云用户名对应的记录。优先房间独立文件；
- * 旧版 sync.json 里还没有迁移出来的用户作为只读后备。
- */
+/** 读取一个云用户名对应的独立房间记录。 */
 const readCloudUserRecord = async (username: string): Promise<LoadedCloudUser> => {
     const roomFile = await readCloudTextFile(await getCloudRoomPath(username));
-    if (roomFile) {
-        const raw = JSON.parse(roomFile.text || "{}");
-        if (raw.username && raw.username !== username) {
-            throw new Error("云端房间文件与用户名不匹配");
-        }
-        return { record: normalizeCloudUserRecord(raw), roomSha: roomFile.sha, fromLegacy: false };
+    if (!roomFile) {
+        return { record: null, roomSha: undefined };
     }
-    const legacy = await readLegacyCloudFile();
-    const record = legacy?.root.users[username];
-    return {
-        record: record ? normalizeCloudUserRecord(record) : null,
-        roomSha: undefined,
-        fromLegacy: Boolean(record),
-    };
+    const raw = JSON.parse(roomFile.text || "{}");
+    if (raw.username && raw.username !== username) {
+        throw new Error("云端房间文件与用户名不匹配");
+    }
+    return { record: normalizeCloudUserRecord(raw), roomSha: roomFile.sha };
 };
 
 export type BrowseSnapshotFetchResult =
@@ -384,7 +354,7 @@ export const pushToCloud = async (force = false) => {
                 return false;
             }
             try {
-                await writeCloudRoomFile(username, record, roomSha, `Update roles for ${username}`);
+                await writeCloudRoomFile(username, record, roomSha, "Update cloud room");
                 lastRemoteStamp = recordStamp(record);
                 lastSyncedSnapshot = snapshot;
                 cloudSyncState.lastSyncedAt = Date.now();
@@ -478,7 +448,7 @@ export const createCloudUser = async (rawUsername: string) => {
             const { record: existing } = await readCloudUserRecord(username);
             if (existing) return { ok: true as const, exists: true as const };
             try {
-                await writeCloudRoomFile(username, record, undefined, `Create cloud user ${username}`);
+                await writeCloudRoomFile(username, record, undefined, "Create cloud room");
                 cloudSyncState.username = username;
                 localStorage.setItem(CLOUD_USER_KEY, username);
                 lastRemoteStamp = recordStamp(record);
@@ -542,5 +512,5 @@ export const initCloudSync = (pinia: Pinia) => {
     };
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
-    pollTimer = setInterval(refreshWhenVisible, 30000);
+    setInterval(refreshWhenVisible, 30000);
 };

@@ -5,5 +5,5 @@ export const openUrl = (url: string) => {
     if (isTauri()) {
         return tauriOpenUrl(url);
     }
-    return window.open(url, "_blank");
+    return window.open(url, "_blank", "noopener,noreferrer");
 };
