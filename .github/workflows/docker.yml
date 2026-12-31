@@ -1,0 +1,93 @@
+name: Build and publish Docker image
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*.*.*"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js for data snapshot
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Refresh jx3box data snapshot
+        run: |
+          mkdir -p public/data/monster
+          fetch_json() {
+            local url="$1"
+            local dest="$2"
+            local tmp="${dest}.tmp"
+            if curl -fsSL --retry 3 "$url" -o "$tmp"; then
+              mv "$tmp" "$dest"
+            else
+              rm -f "$tmp"
+              echo "::warning::Failed to refresh ${dest}, keeping existing snapshot"
+            fi
+          }
+          fetch_json "https://node.jx3box.com/monster/skills" "public/data/monster/skills.json"
+          fetch_json "https://node.jx3box.com/monster/books" "public/data/monster/books.json"
+          fetch_json "https://node.jx3box.com/monster/boss" "public/data/monster/boss.json"
+          fetch_json "https://node.jx3box.com/monster/effects" "public/data/monster/effects.json"
+          if ! node scripts/fetch-shuying-pages.mjs public/data/monster/shuying-pages.json.tmp; then
+            rm -f public/data/monster/shuying-pages.json.tmp
+            echo "::warning::Failed to refresh shuying-pages.json, keeping existing snapshot"
+          else
+            mv public/data/monster/shuying-pages.json.tmp public/data/monster/shuying-pages.json
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max' || '' }}
