@@ -102,11 +102,11 @@
                             </div>
                             <div v-if="record.monsterProgress" class="u-record-meta u-progress-meta">
                                 百战剩余次数：{{ formatMonsterProgressText(record.monsterProgress) }}
-                                （{{ getMonsterProgressStatusText(record.monsterProgress) }} · 茗伊快照
+                                （{{ getMonsterProgressStatusText(record.monsterProgress) }} · 茗伊统计
                                 {{ formatMonsterSnapshotTime(record.monsterProgress.time) }}）
                             </div>
                             <div v-else-if="record.monsterProgress === null" class="u-record-meta">
-                                未读到本周的茗伊百战次数快照
+                                未读到本周的茗伊百战次数
                             </div>
                         </div>
                         <n-checkbox

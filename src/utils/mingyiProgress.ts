@@ -1,4 +1,5 @@
 import { decodeBinaryLuaTable, loadSqlJs, type MonsterSkillRecord } from "./monsterSkillsDb";
+import { parseMingyiRoleStatProgress } from "./mingyiRoleStat";
 
 /**
  * 茗伊角色统计的百战剩余次数。
@@ -9,8 +10,9 @@ import { decodeBinaryLuaTable, loadSqlJs, type MonsterSkillRecord } from "./mons
  *
  * 茗伊的 monster 字段来自两个 buff：索引 1 是剩余随机前进次数，索引 2 是
  * 剩余定向转移次数（满次数 12+6）。它按周刷新，周一 7:00（中国时间）重置。
- * 注意：茗伊只在当日首次加载时把这份记录写进 userdata.db，所以它是登录快照，
- * 同一场登录内打完后的变化要等下次登录刷新文件。
+ * 注意：userdata.db 里的这份记录只在当日首次加载时写入，是登录快照；
+ * 角色统计面板的实时值会在切角色/退出/重载/立即保存数据时写进
+ * role_stat.jx3dat，因此自动读取时还要合并该文件（取两者中较新的一份）。
  */
 export const MINGYI_PROGRESS_KEY = "MY_RoleStatistics_RoleStat.tAlertTodayVal";
 export const MINGYI_DATA_ROOT_SEGMENTS = ["Game", "JX3", "bin", "zhcn_hd", "interface", "my#data"];
@@ -151,7 +153,7 @@ export const parseMingyiProgressDatabase = async (buffer: ArrayBuffer): Promise<
         ) {
             return null;
         }
-        return { random, directed, time };
+        return { random, directed, time, source: "snapshot" };
     } finally {
         db.close();
     }
@@ -172,29 +174,71 @@ export const readMingyiProgressFileFromDirectory = async (root: any, guid: strin
     }
 };
 
+const getMingyiDataDirectory = async (root: any): Promise<any | null> => {
+    let current = root;
+    try {
+        for (const segment of MINGYI_DATA_ROOT_SEGMENTS) current = await current.getDirectoryHandle(segment);
+        return current;
+    } catch {
+        return null;
+    }
+};
+
+/** 在目录句柄下按路径取文件；中间目录或文件不存在时返回 null。 */
+const getFileAtPath = async (root: any, segments: string[]): Promise<File | null> => {
+    let current = root;
+    try {
+        for (const segment of segments.slice(0, -1)) current = await current.getDirectoryHandle(segment);
+        const handle = await current.getFileHandle(segments[segments.length - 1]);
+        return await handle.getFile();
+    } catch {
+        return null;
+    }
+};
+
 /**
- * 自动读取的文件指纹：所有角色的茗伊 userdata.db 大小和修改时间。
- * 茗伊改写快照但怪物技能库/背包库没变时，也必须触发一次自动导入。
+ * 读取一个茗伊数据域（!all-users 或 <GUID>@zhcn_hd）下的 role_stat.jx3dat。
+ * 该文件是游戏加密的 Lua 数据，需要同目录的 manifest.jx3dat 派生 key。
+ * 返回 null 表示这个域没有角色统计文件。
+ */
+const readMingyiRoleStatFromDomain = async (
+    dataDir: any,
+    domain: string
+): Promise<Map<string, MonsterProgress> | null> => {
+    const manifest = await getFileAtPath(dataDir, [domain, "manifest.jx3dat"]);
+    const roleStat = await getFileAtPath(dataDir, [domain, "userdata", "role_statistics", "role_stat.jx3dat"]);
+    if (!manifest || !roleStat) return null;
+    return parseMingyiRoleStatProgress(
+        new Uint8Array(await roleStat.arrayBuffer()),
+        new Uint8Array(await manifest.arrayBuffer())
+    );
+};
+
+/**
+ * 自动读取的文件指纹：所有角色的茗伊 userdata.db、role_stat.jx3dat 及
+ * manifest.jx3dat 的大小和修改时间。
+ * 茗伊改写次数文件但怪物技能库/背包库没变时，也必须触发一次自动导入。
  */
 export const readMingyiProgressSignatureFromDirectory = async (root: any): Promise<string> => {
-    let dataDir = root;
-    try {
-        for (const segment of MINGYI_DATA_ROOT_SEGMENTS) dataDir = await dataDir.getDirectoryHandle(segment);
-    } catch {
-        return "mingyi-missing";
-    }
+    const dataDir = await getMingyiDataDirectory(root);
+    if (!dataDir) return "mingyi-missing";
     const parts: string[] = [];
+    const addFile = async (handle: any, prefix: string, segments: string[]) => {
+        const file = await getFileAtPath(handle, segments);
+        if (file) parts.push(`${prefix}:${segments.join("/")}:${file.size}:${file.lastModified}`);
+    };
     try {
         for await (const [name, handle] of dataDir.entries()) {
-            if (handle.kind !== "directory" || !/^\d+@zhcn_hd$/.test(name)) continue;
-            try {
-                const userdata = await handle.getDirectoryHandle("userdata");
-                const dbHandle = await userdata.getFileHandle("userdata.db");
-                const file = await dbHandle.getFile();
-                parts.push(`${name}:${file.size}:${file.lastModified}`);
-            } catch {
-                // 这个角色没有 userdata.db 时跳过
+            if (handle.kind !== "directory") continue;
+            if (name === "!all-users@zhcn_hd") {
+                await addFile(handle, name, ["manifest.jx3dat"]);
+                await addFile(handle, name, ["userdata", "role_statistics", "role_stat.jx3dat"]);
+                continue;
             }
+            if (!/^\d+@zhcn_hd$/.test(name)) continue;
+            await addFile(handle, name, ["manifest.jx3dat"]);
+            await addFile(handle, name, ["userdata", "userdata.db"]);
+            await addFile(handle, name, ["userdata", "role_statistics", "role_stat.jx3dat"]);
         }
     } catch {
         return "mingyi-unreadable";
@@ -208,7 +252,7 @@ export interface MingyiProgressAttachResult {
     attached: number;
     /** 没有茗伊数据文件或没有 monster 字段的角色数。 */
     missing: number;
-    /** 有快照但属于上一周或更早的角色数。 */
+    /** 有统计/快照但属于上一周或更早的角色数。 */
     stale: number;
     /** 文件存在但读取/解析失败的角色数。 */
     failed: number;
@@ -216,6 +260,8 @@ export interface MingyiProgressAttachResult {
 
 /**
  * 把各角色的茗伊剩余次数附到导入记录上。
+ * 同一个人优先采用 role_stat.jx3dat 里角色统计面板的统计值；userdata.db
+ * 的登录快照作为补充。两个来源都在当前百战周时取时间较新的一个。
  * 只有当前百战周的记录才会保留；已检查但没有可用记录的角色写 null，
  * 让导入时清掉上一周遗留的自动次数。
  */
@@ -225,27 +271,60 @@ export const attachMingyiProgressToRecords = async (
     nowSeconds = Math.floor(Date.now() / 1000)
 ): Promise<MingyiProgressAttachResult> => {
     const result: MingyiProgressAttachResult = { attached: 0, missing: 0, stale: 0, failed: 0 };
+    const dataDir = await getMingyiDataDirectory(root);
+    let allUsersProgress: Map<string, MonsterProgress> | null = null;
+    let allUsersError = false;
+    if (dataDir) {
+        try {
+            allUsersProgress = await readMingyiRoleStatFromDomain(dataDir, "!all-users@zhcn_hd");
+        } catch {
+            allUsersError = true;
+        }
+    }
+
     for (const record of records) {
         record.monsterProgress = null;
-        const file = await readMingyiProgressFileFromDirectory(root, record.guid);
-        if (!file) {
-            result.missing++;
-            continue;
-        }
-        try {
-            const progress = await parseMingyiProgressDatabase(await file.arrayBuffer());
-            if (!progress) {
-                result.missing++;
-                continue;
-            }
+        let best: MonsterProgress | null = null;
+        let sawStale = false;
+        let sawError = false;
+        const consider = (progress: MonsterProgress | null | undefined) => {
+            if (!progress) return;
             if (!isMonsterProgressCurrent(progress, nowSeconds)) {
-                result.stale++;
-                continue;
+                sawStale = true;
+                return;
             }
-            record.monsterProgress = progress;
+            if (!best || progress.time > best.time) best = progress;
+        };
+
+        const snapshotFile = await readMingyiProgressFileFromDirectory(root, record.guid);
+        if (snapshotFile) {
+            try {
+                consider(await parseMingyiProgressDatabase(await snapshotFile.arrayBuffer()));
+            } catch {
+                sawError = true;
+            }
+        }
+
+        if (dataDir) {
+            if (allUsersProgress) consider(allUsersProgress.get(record.guid));
+            else if (allUsersError) sawError = true;
+            try {
+                const ownProgress = await readMingyiRoleStatFromDomain(dataDir, `${record.guid}@zhcn_hd`);
+                if (ownProgress) consider(ownProgress.get(record.guid));
+            } catch {
+                sawError = true;
+            }
+        }
+
+        if (best) {
+            record.monsterProgress = best;
             result.attached++;
-        } catch {
+        } else if (sawStale) {
+            result.stale++;
+        } else if (sawError) {
             result.failed++;
+        } else {
+            result.missing++;
         }
     }
     return result;

@@ -81,7 +81,7 @@
                                 <n-text>{{ formatMonsterProgressText(currentMonsterProgress) }}</n-text>
                             </n-flex>
                             <n-text depth="3" class="u-progress-source">
-                                茗伊快照 {{ formatMonsterSnapshotTime(currentMonsterProgress.time) }} · 自动判定{{
+                                茗伊统计 {{ formatMonsterSnapshotTime(currentMonsterProgress.time) }} · 自动判定{{
                                     getMonsterProgressStatusText(currentMonsterProgress)
                                 }}
                             </n-text>

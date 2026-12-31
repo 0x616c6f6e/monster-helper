@@ -8,6 +8,8 @@ interface MonsterProgress {
     directed: number;
     /** 茗伊记录这份快照的时间（秒级 Unix 时间戳）。 */
     time: number;
+    /** 数据来源：当天首次登录快照，或角色统计面板的实时统计文件。 */
+    source?: "snapshot" | "role-stat";
 }
 interface Role {
     id?: string;
