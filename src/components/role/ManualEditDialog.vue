@@ -199,4 +199,20 @@ defineExpose({
         .scrollbar();
     }
 }
+
+@media (max-width: 768px) {
+    .m-role-edit {
+        flex-direction: column;
+        min-height: 0;
+
+        & > div {
+            width: 100%;
+            flex: none;
+        }
+
+        .n-dynamic-input {
+            max-height: 220px;
+        }
+    }
+}
 </style>

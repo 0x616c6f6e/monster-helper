@@ -20,3 +20,20 @@
         flex-direction: column;
     }
 }
+
+@media (max-width: 768px) {
+    .n-modal.n-dialog,
+    .n-modal.n-card {
+        width: calc(100vw - 16px) !important;
+        max-width: calc(100vw - 16px) !important;
+        margin: 8px auto !important;
+        max-height: calc(100dvh - 16px);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .n-modal.n-dialog .n-card__content,
+    .n-modal.n-card .n-card__content {
+        max-width: 100%;
+    }
+}

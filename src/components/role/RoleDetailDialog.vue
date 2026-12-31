@@ -332,6 +332,19 @@ defineExpose({
 .m-role-detail-dialog.n-modal {
     width: 720px !important;
 }
+@media (max-width: 768px) {
+    .m-role-detail-dialog.n-modal {
+        width: calc(100vw - 16px) !important;
+        max-width: calc(100vw - 16px) !important;
+        margin: 8px auto !important;
+    }
+
+    .m-role-detail-dialog .n-card__content {
+        max-height: calc(100dvh - 150px);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
 </style>
 <style lang="less" scoped>
 .m-role-detail-dialog {
@@ -446,6 +459,68 @@ defineExpose({
         width: 100%;
         display: flex;
         justify-content: space-between;
+    }
+}
+
+@media (max-width: 768px) {
+    .m-role-detail-dialog {
+        .m-role-info {
+            padding: 10px 12px 8px;
+        }
+
+        .m-role-account {
+            font-size: 12px;
+        }
+
+        .m-role-title {
+            flex-wrap: wrap;
+            row-gap: 6px;
+
+            .u-school-icon {
+                width: 28px;
+                height: 28px;
+            }
+
+            .u-role-name {
+                font-size: 16px;
+            }
+
+            .u-value {
+                flex: 1 1 100%;
+                flex-wrap: wrap;
+                gap: 6px 14px;
+                padding: 2px 0 0 32px;
+                font-size: 13px;
+            }
+        }
+
+        .m-role-detail-content {
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .m-left {
+            width: 100%;
+            flex-shrink: 1;
+        }
+
+        .m-role-skills {
+            max-height: 260px;
+        }
+
+        .m-role-inventory {
+            max-height: 240px;
+        }
+
+        .m-teach-list {
+            max-height: 220px;
+        }
+
+        .m-right {
+            .n-flex {
+                font-size: 14px;
+            }
+        }
     }
 }
 </style>

@@ -15,7 +15,7 @@
                         </template>
                     </n-button>
                 </n-flex>
-                <n-flex :wrap="false" :align="'center'" class="shrink-0">
+                <n-flex :wrap="false" :align="'center'" class="m-toolbar-actions shrink-0">
                     <n-popover trigger="click" placement="bottom-end">
                         <template #trigger>
                             <n-button>
@@ -39,7 +39,7 @@
                                 <n-text>隐藏未选择</n-text>
                                 <n-switch v-model:value="useSettingStore().stat.hiddenSelected" :round="false" />
                             </n-flex>
-                            <n-flex justify="space-between" :align="'center'" :wrap="false">
+                            <n-flex v-if="!isMobile" justify="space-between" :align="'center'" :wrap="false">
                                 <n-text>拖拽排序</n-text>
                                 <n-switch v-model:value="useSettingStore().stat.enableDragSort" :round="false" />
                             </n-flex>
@@ -59,9 +59,14 @@
                 </n-flex>
             </n-flex>
         </div>
+        <div v-if="isMobile" class="m-mobile-hint">
+            <span class="u-hint-arrow">←</span>
+            <span>左右滑动表格查看其他列{{ mobileRoleColumnFixed ? "，角色列固定" : "" }}</span>
+            <span class="u-hint-arrow">→</span>
+        </div>
         <div class="m-data" ref="tableWrapperRef" :style="tableStyle">
             <VueDraggable
-                v-if="useSettingStore().stat.enableDragSort"
+                v-if="useSettingStore().stat.enableDragSort && !isMobile"
                 v-model="writableFilterData"
                 :animation="150"
                 target=".n-data-table-tbody"
@@ -117,7 +122,7 @@ import { sumBy } from "lodash";
 import { DataTableColumns, SelectOption } from "naive-ui";
 import { OnUpdateSorter, TableBaseColumn, TableColumn } from "naive-ui/es/data-table/src/interface";
 import { CSSProperties } from "vue";
-import { useResizeObserver } from "@vueuse/core";
+import { useMediaQuery, useResizeObserver } from "@vueuse/core";
 import { VueDraggable } from "vue-draggable-plus";
 import { getSearchKey, matchSearch } from "@/utils/search";
 import EditableValue from "@/components/common/EditableValue.vue";
@@ -125,6 +130,10 @@ import { getCustomCellKey, getCustomRoleValue, setCustomRoleValue } from "@/util
 
 const settingStore = useSettingStore();
 settingStore.ensureStatProfiles();
+const isMobile = useMediaQuery("(max-width: 768px)");
+const mobileRoleColumnFixed = computed(() =>
+    settingStore.stat.columns.some((column) => column.type === "basic" && column.key === "role" && column.fixed === "left")
+);
 
 const statProfileOptions = computed<SelectOption[]>(() =>
     settingStore.statProfiles.map((profile) => ({
@@ -167,6 +176,12 @@ const onColumnResize = (newWidth: number, _: number, column: TableBaseColumn) =>
             (item.type === "custom" && getCustomCellKey(item) === column.key)
     );
     settingColumn!.width = newWidth;
+};
+/** 手机竖屏下收窄默认会占满一半屏幕的角色列，让更多数据列能露出来。 */
+const getColumnWidth = (item: StatSetting) => {
+    const width = item.width || 100;
+    if (isMobile.value && item.type === "basic" && item.key === "role") return Math.min(width, 128);
+    return width;
 };
 const columns = computed(() => {
     const setting = useSettingStore().stat.columns;
@@ -214,7 +229,7 @@ const columns = computed(() => {
     const getEditableValueType = (valueType: CustomStatSetting["valueType"]) => {
         return valueType === "number" ? "number" : "string";
     };
-    if (useSettingStore().stat.enableDragSort) {
+    if (useSettingStore().stat.enableDragSort && !isMobile.value) {
         result.push({
             width: 40,
             fixed: "left",
@@ -257,7 +272,7 @@ const columns = computed(() => {
         const key = getColumnKey(item);
         const column = {
             key,
-            resizable: true,
+            resizable: !isMobile.value,
             sorter(a, b) {
                 if (typeof a[key] === "string" && typeof b[key] === "string") {
                     return a[key].localeCompare(b[key]);
@@ -588,7 +603,7 @@ const columns = computed(() => {
             },
         } as TableColumn<StatTableDataRow>;
 
-        column.width = item.width || 100;
+        column.width = getColumnWidth(item);
         if (item.fixed) column.fixed = item.fixed;
         result.push(column);
     }
@@ -832,8 +847,8 @@ const openProfileManage = () => {
 
 const tableWidth = computed(() => {
     const setting = useSettingStore().stat.columns;
-    let width = sumBy(setting, (item) => item.width || 100);
-    if (useSettingStore().stat.enableDragSort) width += 40;
+    let width = sumBy(setting, getColumnWidth);
+    if (useSettingStore().stat.enableDragSort && !isMobile.value) width += 40;
     if (useSettingStore().stat.enableSelect) width += 40;
     if (useSettingStore().stat.enableIndex) width += 52;
     return width;
@@ -951,6 +966,107 @@ useResizeObserver(tableWrapperRef, (entries) => {
     }
     .n-data-table-th__ellipsis {
         max-width: 100% !important;
+    }
+
+    .m-mobile-hint {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .p-stat {
+        gap: 8px;
+
+        .m-toolbar {
+            position: static;
+            gap: 8px;
+
+            .m-toolbar-inner {
+                flex-wrap: wrap !important;
+                row-gap: 8px;
+            }
+
+            .m-profile-select {
+                flex: 1 1 100%;
+                width: auto;
+                min-width: 0;
+
+                .n-select {
+                    width: 100%;
+                }
+            }
+
+            .m-toolbar-actions {
+                width: 100%;
+                flex-wrap: wrap !important;
+                gap: 8px !important;
+                justify-content: flex-start;
+
+                .n-button {
+                    flex: 1 1 auto;
+                    min-width: 82px;
+                    padding: 0 10px;
+                }
+            }
+        }
+
+        .m-mobile-hint {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 28px;
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: rgba(128, 128, 128, 0.09);
+            color: var(--n-text-color-3);
+            font-size: 12px;
+            line-height: 1.3;
+            flex: none;
+
+            .u-hint-arrow {
+                font-size: 15px;
+                font-weight: 700;
+            }
+        }
+
+        .m-data {
+            min-height: 0;
+
+            .n-data-table {
+                --n-th-padding: 9px 7px;
+                --n-td-padding: 9px 7px;
+                --n-font-size: 13px;
+                border-radius: 10px;
+            }
+
+            .n-scrollbar-container {
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior-x: contain;
+                touch-action: pan-x pan-y;
+            }
+
+            .u-role-name {
+                display: inline-flex;
+                max-width: 100%;
+                vertical-align: middle;
+
+                .n-button__content {
+                    max-width: 84px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+            }
+
+            .u-column-title {
+                gap: 4px;
+            }
+
+            .n-data-table-td .u-skill-level {
+                min-width: 28px;
+            }
+        }
     }
 }
 </style>

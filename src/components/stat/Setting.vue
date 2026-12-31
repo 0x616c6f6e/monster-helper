@@ -523,4 +523,30 @@ defineExpose({ open });
         }
     }
 }
+
+@media (max-width: 768px) {
+    .m-stat-setting {
+        width: 100vw !important;
+        max-width: 100vw !important;
+
+        .n-drawer {
+            width: 100vw !important;
+            max-width: 100vw !important;
+        }
+
+        .n-drawer-body-content-wrapper {
+            padding-left: 14px;
+            padding-right: 14px;
+        }
+
+        .m-stat-setting-list {
+            max-height: calc(100dvh - 430px);
+            padding: 8px;
+        }
+
+        .m-stat-setting-item {
+            padding: 6px;
+        }
+    }
+}
 </style>

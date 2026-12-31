@@ -370,4 +370,29 @@ defineExpose({ open });
     font-size: 12px;
     line-height: 20px;
 }
+
+@media (max-width: 768px) {
+    .u-record-list {
+        max-height: 44dvh;
+    }
+
+    .u-record-row {
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        padding: 10px 0;
+    }
+
+    .u-record-main {
+        flex: 1 1 calc(100% - 32px);
+    }
+
+    .u-block-check {
+        flex: 1 1 100%;
+        margin-left: 26px;
+    }
+
+    .n-alert {
+        overflow-wrap: anywhere;
+    }
+}
 </style>

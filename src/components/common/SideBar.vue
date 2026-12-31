@@ -27,10 +27,23 @@
             </n-button>
         </div>
     </div>
+    <nav class="c-mobile-nav" :style="mobileNavStyle" aria-label="主导航">
+        <RouterLink
+            v-for="item in mobileItems"
+            :key="item.key"
+            :to="item.to"
+            class="u-mobile-nav-item"
+            :class="{ 'is-active': menuValue === item.key }"
+        >
+            <component :is="item.icon" class="u-mobile-nav-icon" />
+            <span>{{ item.label }}</span>
+        </RouterLink>
+    </nav>
 </template>
 <script lang="ts" setup>
 import { useSettingStore } from "@/store/setting";
 import { RouterLink } from "vue-router";
+import { useThemeVars } from "naive-ui";
 
 // 导航逻辑
 const items = reactive([
@@ -76,6 +89,22 @@ const menuValue = computed(() => {
     const menuName = route.meta?.menu || route.name;
     return menuName as string;
 });
+const mobileItems = [
+    { key: "home", label: "首页", to: "/home", icon: resolveComponent("i-material-symbols:home-outline-rounded") },
+    { key: "stat", label: "统计", to: "/stat", icon: resolveComponent("i-material-symbols:table-outline") },
+    { key: "stat-boss", label: "首领", to: "/stat/boss", icon: resolveComponent("i-game-icons:fish-monster") },
+    { key: "map", label: "地图", to: "/map", icon: resolveComponent("i-material-symbols:map-outline") },
+    { key: "planning", label: "规划", to: "/planning", icon: resolveComponent("i-material-symbols:route") },
+    { key: "role", label: "角色", to: "/role", icon: resolveComponent("i-bx:game") },
+    { key: "setting", label: "设置", to: "/setting", icon: resolveComponent("i-material-symbols:settings-outline-rounded") },
+];
+const themeVars = useThemeVars();
+const mobileNavStyle = computed(() => ({
+    backgroundColor: themeVars.value.cardColor,
+    borderTopColor: themeVars.value.dividerColor,
+    "--m-mobile-text": themeVars.value.textColor2,
+    "--m-mobile-active": themeVars.value.primaryColor,
+}));
 
 // 伸缩逻辑
 const isExpand = computed(() => useSettingStore().menu.collapsed === false);
@@ -119,6 +148,69 @@ const onToggleTheme = () => {
     .c-sidebar-menu {
         border: none;
         flex-grow: 1;
+    }
+}
+
+.c-mobile-nav {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .c-sidebar {
+        display: none !important;
+    }
+
+    .c-mobile-nav {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: stretch;
+        min-height: 58px;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        border-top: 1px solid var(--n-divider-color);
+        box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.14);
+    }
+
+    .u-mobile-nav-item {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 58px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        color: var(--m-mobile-text);
+        font-size: 11px;
+        line-height: 1.15;
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+
+        .u-mobile-nav-icon {
+            width: 22px;
+            height: 22px;
+            flex: none;
+        }
+
+        &.is-active {
+            color: var(--m-mobile-active);
+            font-weight: 700;
+        }
+
+        &.is-active::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 28%;
+            right: 28%;
+            height: 3px;
+            border-radius: 0 0 3px 3px;
+            background: var(--m-mobile-active);
+        }
     }
 }
 </style>

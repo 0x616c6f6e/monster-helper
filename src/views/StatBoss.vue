@@ -89,8 +89,8 @@
                     </n-flex>
                 </n-flex>
             </n-popover>
-            <n-input v-model:value="searchValue" placeholder="筛选BOSS、角色、技能"></n-input>
-            <n-text class="shrink-0">同重数收集提供精耐：{{ threeSkillSummary }}</n-text>
+            <n-input v-model:value="searchValue" class="m-boss-search" placeholder="筛选BOSS、角色、技能"></n-input>
+            <n-text class="m-boss-summary shrink-0">同重数收集提供精耐：{{ threeSkillSummary }}</n-text>
             <n-spin v-if="isLoadingWeeklyMap" size="small" />
         </n-flex>
         <div class="m-boss-list__wrapper">
@@ -779,6 +779,77 @@ interface SkillItem {
             100% {
                 transform: scale(1);
             }
+        }
+    }
+}
+
+@media (max-width: 768px) {
+    .p-stat-boss {
+        gap: 10px;
+
+        .m-toolbar {
+            flex-wrap: wrap !important;
+            gap: 8px !important;
+
+            .m-role-select {
+                flex: 1 1 180px;
+                min-width: 0;
+                max-width: none;
+            }
+
+            .m-boss-search {
+                flex: 1 1 100%;
+                width: 100%;
+            }
+
+            .m-boss-summary {
+                flex: 1 1 100%;
+                white-space: normal;
+                font-size: 12px;
+                line-height: 1.4;
+            }
+        }
+
+        .m-boss-list {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
+        }
+
+        .m-boss-card {
+            min-width: 0;
+
+            :deep(.n-card__content) {
+                padding: 12px 14px 14px;
+            }
+
+            :deep(.n-card-header) {
+                padding: 12px 14px 8px;
+            }
+        }
+
+        .m-boss-header {
+            width: 100%;
+        }
+
+        .m-role-boss-row {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 8px;
+            align-items: start;
+        }
+
+        .m-role-info {
+            .u-role-name {
+                max-width: 100%;
+            }
+        }
+
+        .m-boss-skill-list {
+            width: 100%;
+            gap: 12px;
+            padding: 2px 0 6px;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            touch-action: pan-x pan-y;
         }
     }
 }

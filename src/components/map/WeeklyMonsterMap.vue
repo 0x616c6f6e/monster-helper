@@ -21,6 +21,7 @@
             </n-flex>
         </div>
 
+        <div class="m-map-scroll-hint">← 左右滑动查看整张地图 →</div>
         <n-spin class="pt-10" :show="loading && !map?.floors.length">
             <n-empty v-if="!map?.floors.length" class="m-empty" description="暂未加载本周地图" />
             <div v-else class="m-map-simple">
@@ -254,6 +255,10 @@ const updatedText = computed(() => {
     .m-empty {
         .flex-center;
         min-height: 360px;
+    }
+
+    .m-map-scroll-hint {
+        display: none;
     }
 }
 
@@ -569,6 +574,55 @@ const updatedText = computed(() => {
     .u-bottom {
         font-size: 12px;
         line-height: 1.5;
+    }
+}
+
+@media (max-width: 768px) {
+    .m-weekly-map {
+        gap: 10px;
+
+        .m-map-header {
+            gap: 8px;
+            padding: 4px 0 10px;
+        }
+
+        .m-map-title {
+            gap: 8px;
+            min-width: 0;
+
+            .u-title {
+                flex-shrink: 0;
+            }
+        }
+
+        .m-empty {
+            min-height: 240px;
+        }
+
+        .m-map-scroll-hint {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 30px;
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: rgba(128, 128, 128, 0.09);
+            color: var(--m-map-text-color-weak);
+            font-size: 12px;
+            line-height: 1.3;
+            text-align: center;
+        }
+    }
+
+    .m-map-simple {
+        border-radius: 10px;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x pan-y;
+
+        .u-list {
+            padding: 8px 12px;
+        }
     }
 }
 </style>

@@ -500,4 +500,62 @@ watch(
         justify-content: center;
     }
 }
+
+@media (max-width: 768px) {
+    .m-team-planner {
+        gap: 12px;
+
+        .m-planner-setting {
+            position: static;
+
+            :deep(.n-card__content) {
+                padding: 14px 12px;
+            }
+        }
+
+        .m-planner-controls {
+            gap: 10px !important;
+            margin-bottom: 6px;
+        }
+
+        .m-sort-weight {
+            width: 100%;
+            min-width: 0;
+            flex: 1 1 100%;
+
+            :deep(.n-slider) {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            .u-sort-label {
+                font-size: 12px;
+            }
+        }
+
+        .m-requirement-row {
+            flex-wrap: wrap !important;
+            gap: 8px !important;
+
+            .u-requirement-skill {
+                flex: 1 1 160px;
+                width: auto;
+                min-width: 0;
+            }
+
+            .u-requirement-level {
+                width: 88px;
+                flex: 0 0 88px;
+            }
+        }
+
+        .u-required-role {
+            width: 100%;
+        }
+
+        .m-team-list {
+            gap: 12px;
+        }
+    }
+}
 </style>

@@ -37,6 +37,7 @@
             </div>
         </div>
 
+        <div class="m-planner-table-hint">← 左右滑动查看全部角色 →</div>
         <n-data-table
             v-if="tableRows.length"
             size="small"
@@ -357,6 +358,10 @@ const tableScrollX = computed(() => 286 + roleColumns.value.length * 92);
 
 <style scoped lang="less">
 .m-team-result {
+    .m-planner-table-hint {
+        display: none;
+    }
+
     :deep(.n-data-table) {
         --n-td-padding: 7px 8px;
         --n-th-padding: 8px 8px;
@@ -480,6 +485,58 @@ const tableScrollX = computed(() => 286 + roleColumns.value.length * 92);
 
     :deep(.is-owned-cell:not(.is-conflict-cell)) {
         color: var(--m-planning-owned-color);
+    }
+}
+
+@media (max-width: 768px) {
+    .m-team-result {
+        :deep(.n-card__header) {
+            padding: 12px 14px;
+        }
+
+        :deep(.n-card__content) {
+            padding: 12px 14px 14px;
+        }
+
+        :deep(.n-data-table .n-scrollbar-container) {
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            touch-action: pan-x pan-y;
+        }
+
+        .m-role-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .m-role-chip {
+            align-items: flex-start;
+            min-width: 0;
+        }
+
+        .m-role-name {
+            overflow: hidden;
+
+            .n-text {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+
+        .m-planner-table-hint {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 26px;
+            margin-bottom: 8px;
+            padding: 3px 8px;
+            border-radius: 7px;
+            background: rgba(128, 128, 128, 0.09);
+            color: var(--n-text-color-3);
+            font-size: 12px;
+            line-height: 1.3;
+        }
     }
 }
 </style>

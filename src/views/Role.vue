@@ -299,4 +299,61 @@ watch(
         }
     }
 }
+
+@media (max-width: 768px) {
+    .p-role {
+        gap: 12px;
+
+        .m-toolbar {
+            position: static;
+            flex-wrap: wrap !important;
+            gap: 8px !important;
+            align-items: center;
+
+            & > .grow {
+                flex: 1 1 100%;
+                width: 100%;
+            }
+
+            .n-button {
+                padding: 0 12px;
+                font-size: 13px;
+            }
+        }
+
+        .m-account-list {
+            gap: 12px;
+        }
+
+        .m-account-item {
+            width: 100%;
+        }
+
+        .m-role-item {
+            min-height: 44px;
+            padding: 4px 2px;
+
+            .u-school-icon {
+                width: 28px;
+                height: 28px;
+                flex: none;
+            }
+
+            .u-role-name {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: 15px;
+            }
+
+            .u-role-server {
+                max-width: 45%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+    }
+}
 </style>

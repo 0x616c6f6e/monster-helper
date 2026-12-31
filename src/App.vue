@@ -71,6 +71,7 @@ onMounted(() => {
 .c-layout {
     display: flex;
     height: 100vh;
+    height: 100dvh;
     width: 100vw;
     overflow: hidden;
 }
@@ -83,6 +84,24 @@ onMounted(() => {
     .scrollbar();
     .m-browse-banner {
         margin-bottom: 16px;
+    }
+}
+
+@media (max-width: 768px) {
+    .c-layout {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .c-container {
+        width: 100%;
+        padding: 14px 12px calc(74px + env(safe-area-inset-bottom, 0px));
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+
+        .m-browse-banner {
+            margin-bottom: 12px;
+        }
     }
 }
 </style>
